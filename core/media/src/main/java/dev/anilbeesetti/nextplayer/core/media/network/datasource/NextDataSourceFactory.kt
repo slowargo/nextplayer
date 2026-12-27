@@ -8,6 +8,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.TransferListener
 import dev.anilbeesetti.nextplayer.core.media.network.NetworkUri
+import dev.anilbeesetti.nextplayer.core.media.network.isNetworkSubtitle
 import org.koin.core.annotation.Single
 
 /**
@@ -22,6 +23,7 @@ class NextDataSourceFactory(private val context: Context, private val sessions: 
     override fun createDataSource(): DataSource = SchemeDispatchingDataSource(
         default = DefaultDataSource.Factory(context).createDataSource(),
         network = NetworkDataSource(sessions = sessions),
+        subtitle = NetworkSubtitleDataSource(sessions = sessions),
     )
 
     /** Disconnects the network client held for playback. Call when the player is released. */
@@ -36,12 +38,17 @@ class NextDataSourceFactory(private val context: Context, private val sessions: 
 private class SchemeDispatchingDataSource(
     private val default: DataSource,
     private val network: DataSource,
+    private val subtitle: DataSource,
 ) : DataSource {
 
     private var delegate: DataSource? = null
 
     override fun open(dataSpec: DataSpec): Long {
-        val target = if (NetworkUri.isNetworkUri(dataSpec.uri)) network else default
+        val target = when {
+            dataSpec.uri.isNetworkSubtitle -> subtitle
+            NetworkUri.isNetworkUri(dataSpec.uri) -> network
+            else -> default
+        }
         delegate = target
         return target.open(dataSpec)
     }
@@ -63,6 +70,7 @@ private class SchemeDispatchingDataSource(
     override fun addTransferListener(transferListener: TransferListener) {
         default.addTransferListener(transferListener)
         network.addTransferListener(transferListener)
+        subtitle.addTransferListener(transferListener)
     }
 
     override fun getResponseHeaders(): Map<String, List<String>> =

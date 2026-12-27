@@ -56,6 +56,7 @@ import dev.anilbeesetti.nextplayer.core.common.extensions.getPath
 import dev.anilbeesetti.nextplayer.core.data.repository.MediaRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.PreferencesRepository
 import dev.anilbeesetti.nextplayer.core.media.network.NetworkUri
+import dev.anilbeesetti.nextplayer.core.media.network.SmbSubtitleFinder
 import dev.anilbeesetti.nextplayer.core.media.network.datasource.NextDataSourceFactory
 import dev.anilbeesetti.nextplayer.core.model.LoopMode
 import dev.anilbeesetti.nextplayer.core.model.PlayerPreferences
@@ -79,6 +80,7 @@ import dev.anilbeesetti.nextplayer.feature.player.extensions.subtitleDelayMillis
 import dev.anilbeesetti.nextplayer.feature.player.extensions.subtitleSpeed
 import dev.anilbeesetti.nextplayer.feature.player.extensions.subtitleTrackIndex
 import dev.anilbeesetti.nextplayer.feature.player.extensions.switchTrack
+import dev.anilbeesetti.nextplayer.feature.player.extensions.toNetworkSubtitleConfiguration
 import dev.anilbeesetti.nextplayer.feature.player.extensions.uriToSubtitleConfiguration
 import dev.anilbeesetti.nextplayer.feature.player.extensions.videoDecoderMode
 import dev.anilbeesetti.nextplayer.feature.player.extensions.videoZoom
@@ -126,6 +128,8 @@ class PlayerService : MediaSessionService() {
     private val preferencesRepository: PreferencesRepository by inject()
 
     private val dataSourceFactory: NextDataSourceFactory by inject()
+
+    private val smbSubtitleFinder: SmbSubtitleFinder by inject()
 
     private val mediaRepository: MediaRepository by inject()
 
@@ -1252,6 +1256,12 @@ class PlayerService : MediaSessionService() {
     private suspend fun updatedMediaItemsWithMetadata(
         mediaItems: List<MediaItem>,
     ): List<MediaItem> = supervisorScope {
+        val smbVideos = mediaItems.map { it.mediaId.toUri() }.filter(NetworkUri::isSmbUri)
+        val smbSubtitles = if (smbVideos.isEmpty()) {
+            emptyMap()
+        } else {
+            smbSubtitleFinder.find(videoUris = smbVideos)
+        }
         mediaItems.map { mediaItem ->
             async {
                 val uri = mediaItem.mediaId.toUri()
@@ -1303,6 +1313,16 @@ class PlayerService : MediaSessionService() {
                             subtitleEncoding = playerPreferences.subtitleTextEncoding,
                         )
                     }
+                val networkSubConfigurations = smbSubtitles[uri].orEmpty()
+                    .filterNot { subtitleUri ->
+                        existingSubConfigurations.any { it.id == subtitleUri.toString() }
+                    }
+                    .mapIndexed { index, subtitleUri ->
+                        subtitleUri.toNetworkSubtitleConfiguration(
+                            encoding = playerPreferences.subtitleTextEncoding,
+                            isSelected = index == 0,
+                        )
+                    }
 
                 // Local items get a placeholder now and their real artwork in the background;
                 // network items have no thumbnail to extract, so keep any supplied artwork.
@@ -1330,7 +1350,9 @@ class PlayerService : MediaSessionService() {
                 val preferProgramStreamReader = mediaItem.prefersProgramStreamReader()
 
                 mediaItem.buildUpon().apply {
-                    setSubtitleConfigurations(existingSubConfigurations + subConfigurations)
+                    setSubtitleConfigurations(
+                        existingSubConfigurations + networkSubConfigurations + subConfigurations,
+                    )
                     setMediaMetadata(
                         MediaMetadata.Builder().apply {
                             setTitle(title)

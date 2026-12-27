@@ -49,6 +49,11 @@ object NetworkUri {
 
     fun isNetworkUri(uri: Uri): Boolean = uri.scheme?.lowercase() in schemes
 
+    fun isSmbUri(uri: Uri): Boolean = uri.scheme.equals(
+        SCHEME_SMB,
+        ignoreCase = true,
+    )
+
     fun schemeOf(connection: NetworkConnection): String = when (connection.protocol) {
         NetworkProtocol.SMB -> SCHEME_SMB
         NetworkProtocol.FTP -> SCHEME_FTP
