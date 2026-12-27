@@ -14,6 +14,41 @@ private val chineseTags = setOf(
     "tc",
     "gb",
     "big5",
+    "cn",
+    "chi",
+    "简",
+    "繁",
+    "简体",
+    "繁体",
+    "简中",
+    "繁中",
+    "中文",
+)
+
+/** Common tags that [Locale] does not know, mostly the older ISO 639-2 codes. */
+private val otherTags = mapOf(
+    "jp" to "ja",
+    "kr" to "ko",
+    "ger" to "de",
+    "fre" to "fr",
+    "dut" to "nl",
+    "cze" to "cs",
+    "gre" to "el",
+    "rum" to "ro",
+    "slo" to "sk",
+    "per" to "fa",
+    "may" to "ms",
+    "ice" to "is",
+)
+
+/** Name parts after the language that describe the kind of subtitle. */
+private val kindTags = setOf(
+    "forced",
+    "foreign",
+    "default",
+    "full",
+    "sdh",
+    "cc",
 )
 
 /** Attaches a subtitle that stays on the server until the player reads it. */
@@ -31,26 +66,30 @@ internal fun Uri.toNetworkSubtitleConfiguration(
         .build()
 }
 
-/** Language from a name such as `movie.zh-CN.srt` or `movie.chs&eng.ass`, or null. */
+/** Language from a name such as `movie.zh-CN.srt` or `movie.chs&eng.forced.ass`, or null. */
 internal fun subtitleLanguage(name: String): String? {
-    val tag = name.substringBeforeLast('.')
-        .substringAfterLast(
-            '.',
-            "",
-        )
+    val tags = name.substringBeforeLast('.')
         .lowercase()
-        .split(
-            '&',
-            '-',
-            '_',
-            '+',
-        )
-        .first()
+        .split('.')
+        .drop(1)
+        .dropLastWhile { it in kindTags }
+    val language = tags.lastOrNull()?.let(::languageOfTag)
+    // `hi` also stands for hearing impaired, as in `movie.en.hi.srt`.
+    if (language != "hi" || tags.size < 2) return language
+    return languageOfTag(tags[tags.lastIndex - 1]) ?: language
+}
+
+private fun languageOfTag(text: String): String? {
+    val tag = text.split(
+        '&',
+        '-',
+        '_',
+        '+',
+    ).first()
     return when {
         tag in chineseTags -> "zh"
         tag.length == 2 && tag in Locale.getISOLanguages() -> tag
         tag.length == 3 && Locale.getISOLanguages().any { Locale(it).isO3Language == tag } -> tag
-        tag == "chi" -> "zh"
-        else -> null
+        else -> otherTags[tag]
     }
 }

@@ -60,6 +60,41 @@ class SmbSubtitlesTest {
     }
 
     @Test
+    fun `forced subtitles come last because they skip most of the dialogue`() {
+        assertEquals(
+            listOf(
+                "a.zh.srt",
+                "a.chs_forced.srt",
+                "a.en.FORCED.srt",
+            ),
+            match(
+                "a.mkv",
+                "a.en.FORCED.srt",
+                "a.zh.srt",
+                "a.chs_forced.srt",
+            ),
+        )
+        assertEquals(
+            listOf(
+                "The.Forced.en.srt",
+                "The.Forced.en.forced.srt",
+            ),
+            match(
+                "The.Forced.mkv",
+                "The.Forced.en.forced.srt",
+                "The.Forced.en.srt",
+            ),
+        )
+        assertEquals(
+            listOf("a.forced.srt"),
+            match(
+                "a.mkv",
+                "a.forced.srt",
+            ),
+        )
+    }
+
+    @Test
     fun `leaves subtitles of a longer video name to that video`() {
         val files = arrayOf(
             "Show.mkv",

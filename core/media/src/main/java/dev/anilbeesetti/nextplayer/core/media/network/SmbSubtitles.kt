@@ -124,7 +124,8 @@ class SmbSubtitleFinder(
 /**
  * Subtitles in [files] named after [videoName]: `movie.srt` or `movie.<anything>.srt`. A subtitle
  * that also fits a video with a longer name, such as `movie.2.srt` for `movie.2.mkv`, belongs to
- * that video only. Exact names come first.
+ * that video only. Exact names come first, because the first one is selected by default, and forced
+ * subtitles last, because they skip most of the dialogue.
  */
 internal fun subtitlesFor(videoName: String, files: List<NetworkFile>): List<NetworkFile> {
     val videoBase = videoName.baseName
@@ -150,6 +151,13 @@ internal fun subtitlesFor(videoName: String, files: List<NetworkFile>): List<Net
                         videoBase,
                         true,
                     )
+                },
+                {
+                    it.name.baseName.drop(videoBase.length).lowercase().split(
+                        '.',
+                        '-',
+                        '_',
+                    ).any { tag -> tag == "forced" || tag == "foreign" }
                 },
                 { it.name.lowercase() },
             ),

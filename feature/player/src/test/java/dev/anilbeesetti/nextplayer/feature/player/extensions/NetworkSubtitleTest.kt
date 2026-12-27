@@ -33,6 +33,40 @@ class NetworkSubtitleTest {
             "en",
             subtitleLanguage("movie.en.srt"),
         )
+        assertEquals(
+            "en",
+            subtitleLanguage("movie.en.forced.srt"),
+        )
+        assertEquals(
+            "zh",
+            subtitleLanguage("movie.chs.default.ass"),
+        )
+        assertEquals(
+            "en",
+            subtitleLanguage("movie.en.hi.srt"),
+        )
+        assertEquals(
+            "hi",
+            subtitleLanguage("movie.hi.srt"),
+        )
+        assertEquals(
+            "de",
+            subtitleLanguage("movie.ger.srt"),
+        )
+        assertEquals(
+            "fr",
+            subtitleLanguage("movie.fre.sdh.srt"),
+        )
+        assertEquals(
+            "zh",
+            subtitleLanguage("movie.简体&英文.ass"),
+        )
+        assertEquals(
+            "ja",
+            subtitleLanguage("movie.jp.srt"),
+        )
+        assertNull(subtitleLanguage("movie.forced.srt"))
+        assertNull(subtitleLanguage("en.srt"))
         assertNull(subtitleLanguage("movie.srt"))
         assertNull(subtitleLanguage("movie.1080p.srt"))
     }
