@@ -4,7 +4,15 @@ import android.net.Uri
 import dev.anilbeesetti.nextplayer.core.common.Logger
 import dev.anilbeesetti.nextplayer.core.media.network.datasource.NetworkSessions
 import dev.anilbeesetti.nextplayer.core.model.NetworkFile
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.annotation.Single
 
 private const val TAG = "SmbSubtitleFinder"
@@ -31,19 +39,42 @@ class SmbSubtitleFinder(
     private val resolver: NetworkConnectionResolver,
     private val clientFactory: NetworkClientFactory,
 ) {
-    /** Maps each SMB uri in [videoUris] to its subtitles. Videos without any are left out. */
+    internal var lookupTimeout = 8.seconds
+
+    /**
+     * Maps each SMB uri in [videoUris] to its subtitles. Videos without any are left out.
+     *
+     * Playback waits for this, so a slow server only gets [lookupTimeout] and what was found by
+     * then is used. The lookup itself cannot be interrupted; it runs detached and disconnects when
+     * it is done.
+     */
     suspend fun find(videoUris: List<Uri>): Map<Uri, List<Uri>> {
+        val found = ConcurrentHashMap<Uri, List<Uri>>()
+        val lookup = CoroutineScope(Dispatchers.IO).async {
+            find(
+                videoUris,
+                found,
+            )
+        }
+        try {
+            withTimeoutOrNull(lookupTimeout) { lookup.await() }
+        } finally {
+            lookup.cancel()
+        }
+        return found.toMap()
+    }
+
+    private suspend fun find(videoUris: List<Uri>, subtitles: MutableMap<Uri, List<Uri>>) {
         val folders = videoUris.distinct()
             .filter { NetworkUri.isSmbUri(it) && it.pathSegments.isNotEmpty() }
             .groupBy { it.sibling("") }
-        if (folders.isEmpty()) return emptyMap()
+        if (folders.isEmpty()) return
 
         val sessions = NetworkSessions(
             resolver,
             clientFactory,
         )
         val unreachable = mutableSetOf<String>()
-        val subtitles = mutableMapOf<Uri, List<Uri>>()
         try {
             for ((folder, videos) in folders) {
                 val server = "${folder.encodedAuthority}?${folder.encodedQuery}"
@@ -55,7 +86,7 @@ class SmbSubtitleFinder(
                 } catch (error: Exception) {
                     Logger.logError(
                         TAG,
-                        "Could not connect to look for subtitles: $error",
+                        "Could not connect to look for subtitles: ${error.javaClass.simpleName}",
                     )
                     unreachable += server
                     continue
@@ -70,7 +101,7 @@ class SmbSubtitleFinder(
                     .onFailure {
                         Logger.logError(
                             TAG,
-                            "Could not list subtitles: $it",
+                            "Could not list subtitles: ${it.javaClass.simpleName}",
                         )
                     }
                     .getOrDefault(emptyList())
@@ -85,9 +116,8 @@ class SmbSubtitleFinder(
                 }
             }
         } finally {
-            sessions.release()
+            withContext(NonCancellable) { sessions.release() }
         }
-        return subtitles
     }
 }
 

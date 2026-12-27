@@ -48,7 +48,7 @@ class NetworkDataSource(private val sessions: NetworkSessions) : BaseDataSource(
             throw e
         } catch (e: Exception) {
             throw IOException(
-                "Failed to open ${dataSpec.uri}",
+                "Failed to open ${dataSpec.uri.lastPathSegment}",
                 e,
             )
         }

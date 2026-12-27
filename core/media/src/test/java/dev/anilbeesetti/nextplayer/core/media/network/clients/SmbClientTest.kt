@@ -6,6 +6,7 @@ import com.hierynomus.mssmb2.SMB2MessageCommandCode
 import com.hierynomus.mssmb2.SMBApiException
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.auth.AuthenticationContext
+import com.hierynomus.smbj.common.SMBRuntimeException
 import com.hierynomus.smbj.connection.Connection
 import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
@@ -23,6 +24,7 @@ import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.RETURNS_DEEP_STUBS
 import org.mockito.Mockito.any
 import org.mockito.Mockito.anyInt
+import org.mockito.Mockito.anyLong
 import org.mockito.Mockito.anyString
 import org.mockito.Mockito.eq
 import org.mockito.Mockito.mock
@@ -285,9 +287,306 @@ class SmbClientTest {
             verify(
                 file,
                 times(2),
-            ).close()
+            ).closeNoWait()
             client.disconnect()
         }
+
+    /** smbj hands out one cached DiskShare per share, so closing it would break every open file. */
+    @Test
+    fun `finished operations leave the share open for other streams`() = runBlocking {
+        val server = TestServer()
+        val file = mock(
+            com.hierynomus.smbj.share.File::class.java,
+            RETURNS_DEEP_STUBS,
+        )
+        `when`(
+            server.share.openFile(
+                anyString(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+            ),
+        )
+            .thenReturn(file)
+        val client = server.client(path = "Media")
+        client.connect().getOrThrow()
+
+        client.openStream(path = "movie.mkv").use {
+            client.openStream(path = "movie.srt").close()
+            client.fileSize(path = "movie.mkv")
+            client.listFiles(path = "").getOrThrow()
+        }
+
+        verify(
+            server.share,
+            never(),
+        ).close()
+        client.disconnect()
+        verify(server.session).close()
+    }
+
+    @Test
+    fun `failed reads are reported as IOException so that the player retries`() = runBlocking {
+        val server = TestServer()
+        val file = mock(com.hierynomus.smbj.share.File::class.java)
+        `when`(
+            server.share.openFile(
+                anyString(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+            ),
+        )
+            .thenReturn(file)
+        val failure = SMBRuntimeException("Share has already been closed")
+        `when`(
+            file.read(
+                any(ByteArray::class.java),
+                anyLong(),
+                anyInt(),
+                anyInt(),
+            ),
+        )
+            .thenThrow(failure)
+        val client = server.client(path = "Media")
+        client.connect().getOrThrow()
+
+        val error = runCatching {
+            client.openStream(path = "movie.mkv").use { it.read() }
+        }.exceptionOrNull()
+
+        assertTrue(
+            "$error",
+            error is IOException,
+        )
+        assertEquals(
+            failure,
+            error?.cause,
+        )
+        client.disconnect()
+    }
+
+    @Test
+    fun `an operation on a lost connection logs in again and succeeds`() = runBlocking {
+        val server = TestServer()
+        val client = server.client(path = "Media")
+        client.connect().getOrThrow()
+        `when`(server.share.list("folder"))
+            .thenThrow(SMBRuntimeException("DiskShare has already been closed"))
+            .thenReturn(emptyList())
+
+        assertEquals(
+            emptyList<NetworkFile>(),
+            client.listFiles(path = "folder").getOrThrow(),
+        )
+
+        verify(
+            server.connection,
+            times(2),
+        ).authenticate(any())
+        verify(server.connection).close(true)
+        assertTrue(client.isConnected())
+        client.disconnect()
+    }
+
+    @Test
+    fun `a read cancelled by a seek does not drop the connection`() = runBlocking {
+        val server = TestServer()
+        val file = mock(com.hierynomus.smbj.share.File::class.java)
+        `when`(
+            server.share.openFile(
+                anyString(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+            ),
+        )
+            .thenReturn(file)
+        `when`(
+            file.read(
+                any(ByteArray::class.java),
+                anyLong(),
+                anyInt(),
+                anyInt(),
+            ),
+        )
+            .thenThrow(SMBRuntimeException(InterruptedException()))
+            .thenThrow(SMBRuntimeException("DiskShare has already been closed"))
+        val client = server.client(path = "Media")
+        client.connect().getOrThrow()
+
+        val stream = client.openStream(path = "movie.mkv")
+        assertTrue(runCatching { stream.read() }.exceptionOrNull() is IOException)
+        assertTrue(client.isConnected())
+
+        assertTrue(runCatching { stream.read() }.exceptionOrNull() is IOException)
+        assertFalse(client.isConnected())
+        client.disconnect()
+    }
+
+    @Test
+    fun `a stream closed by an interrupted thread still closes its file`() = runBlocking {
+        val server = TestServer()
+        val file = mock(com.hierynomus.smbj.share.File::class.java)
+        `when`(
+            server.share.openFile(
+                anyString(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+            ),
+        )
+            .thenReturn(file)
+        var interruptedWhileClosing = true
+        `when`(file.closeNoWait()).thenAnswer {
+            interruptedWhileClosing = Thread.currentThread().isInterrupted
+            null
+        }
+        val client = server.client(path = "Media")
+        client.connect().getOrThrow()
+        val stream = client.openStream(path = "movie.mkv")
+
+        Thread.currentThread().interrupt()
+        stream.close()
+
+        assertTrue(
+            "The interrupt must be kept",
+            Thread.interrupted(),
+        )
+        assertFalse(interruptedWhileClosing)
+        client.disconnect()
+    }
+
+    @Test
+    fun `reads start small and grow up to the largest block`() = runBlocking {
+        val server = TestServer()
+        val file = mock(com.hierynomus.smbj.share.File::class.java)
+        `when`(
+            server.share.openFile(
+                anyString(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+            ),
+        )
+            .thenReturn(file)
+        val requests = mutableListOf<Pair<Long, Int>>()
+        val size = 10L * 1024 * 1024 + 7
+        `when`(
+            file.read(
+                any(ByteArray::class.java),
+                anyLong(),
+                anyInt(),
+                anyInt(),
+            ),
+        ).thenAnswer {
+            val position = it.getArgument<Long>(1)
+            val length = it.getArgument<Int>(3)
+            requests += position to length
+            val count = minOf(
+                length.toLong(),
+                size - position,
+            ).toInt()
+            val target = it.getArgument<ByteArray>(0)
+            for (i in 0 until count) target[i] = (position + i).toByte()
+            if (count == 0) -1 else count
+        }
+        val client = server.client(path = "Media")
+        client.connect().getOrThrow()
+
+        val bytes = client.openStream(
+            path = "movie.mkv",
+            offset = 5,
+        ).use { it.readBytes() }
+
+        assertEquals(
+            size - 5,
+            bytes.size.toLong(),
+        )
+        assertTrue(bytes.indices.all { bytes[it] == (it + 5).toByte() })
+        assertEquals(
+            listOf(
+                256,
+                512,
+                1024,
+                2048,
+                2048,
+            ),
+            requests.take(5).map { it.second / 1024 },
+        )
+        client.disconnect()
+    }
+
+    @Test
+    fun `connecting again keeps a working login`() = runBlocking {
+        val server = TestServer()
+        val client = server.client(path = "Media")
+        client.connect().getOrThrow()
+
+        client.connect().getOrThrow()
+
+        verify(
+            server.connection,
+            times(1),
+        ).authenticate(any())
+        verify(
+            server.session,
+            never(),
+        ).close()
+        client.disconnect()
+    }
+
+    @Test
+    fun `opening a file after disconnecting does not log in again`() = runBlocking {
+        val server = TestServer()
+        val client = server.client(path = "Media")
+        client.connect().getOrThrow()
+        client.disconnect()
+
+        assertTrue(runCatching { client.openStream(path = "movie.mkv") }.isFailure)
+
+        verify(
+            server.connection,
+            times(1),
+        ).authenticate(any())
+        assertFalse(client.isConnected())
+    }
+
+    @Test
+    fun `a request refused by the server is not repeated`() = runBlocking {
+        val server = TestServer()
+        val client = server.client(path = "Media")
+        client.connect().getOrThrow()
+        val refusal = SMBApiException(
+            NtStatus.STATUS_ACCESS_DENIED.value,
+            SMB2MessageCommandCode.SMB2_CREATE,
+            "Denied",
+            null,
+        )
+        `when`(server.share.list("folder")).thenThrow(refusal)
+
+        assertEquals(
+            refusal,
+            client.listFiles(path = "folder").exceptionOrNull(),
+        )
+
+        verify(
+            server.share,
+            times(1),
+        ).list("folder")
+        assertTrue(client.isConnected())
+        client.disconnect()
+    }
 
     @Test
     fun `named share retains share-relative browsing`() = runBlocking {

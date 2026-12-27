@@ -12,8 +12,15 @@ import dev.anilbeesetti.nextplayer.core.model.NetworkFile
 import dev.anilbeesetti.nextplayer.core.model.NetworkProtocol
 import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.nio.charset.Charset
-import kotlinx.coroutines.test.runTest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -81,81 +88,83 @@ class SmbSubtitlesTest {
     }
 
     @Test
-    fun `lists each folder once and keeps the connection id and special characters`() = runTest {
-        val server = FakeServer(
-            "电影/第1集 #1.mkv" to ByteArray(0),
-            "电影/第1集 #1.zh.srt" to ByteArray(0),
-            "电影/第2集.mkv" to ByteArray(0),
-        )
-        val first = NetworkUri.build(
-            nas,
-            "电影/第1集 #1.mkv",
-        )
-        val second = NetworkUri.build(
-            nas,
-            "电影/第2集.mkv",
-        )
+    fun `lists each folder once and keeps the connection id and special characters`() =
+        runBlocking<Unit> {
+            val server = FakeServer(
+                "电影/第1集 #1.mkv" to ByteArray(0),
+                "电影/第1集 #1.zh.srt" to ByteArray(0),
+                "电影/第2集.mkv" to ByteArray(0),
+            )
+            val first = NetworkUri.build(
+                nas,
+                "电影/第1集 #1.mkv",
+            )
+            val second = NetworkUri.build(
+                nas,
+                "电影/第2集.mkv",
+            )
 
-        val found = finder(server).find(
-            listOf(
-                first,
-                second,
-            ),
-        )
+            val found = finder(server).find(
+                listOf(
+                    first,
+                    second,
+                ),
+            )
 
-        assertEquals(
-            mapOf(
-                first to listOf(
-                    NetworkUri.build(
-                        nas,
-                        "电影/第1集 #1.zh.srt",
+            assertEquals(
+                mapOf(
+                    first to listOf(
+                        NetworkUri.build(
+                            nas,
+                            "电影/第1集 #1.zh.srt",
+                        ),
                     ),
                 ),
-            ),
-            found,
-        )
-        assertEquals(
-            listOf("电影"),
-            server.listed,
-        )
-    }
+                found,
+            )
+            assertEquals(
+                listOf("电影"),
+                server.listed,
+            )
+        }
 
     @Test
-    fun `finds subtitles at the share root and for uris without a saved connection`() = runTest {
-        val server = FakeServer(
-            "a.mkv" to ByteArray(0),
-            "a.srt" to ByteArray(0),
-        )
-        val saved = NetworkUri.build(
-            nas,
-            "a.mkv",
-        )
-        val adHoc = "smb://user:pw@host/Media/a.mkv".toUri()
+    fun `finds subtitles at the share root and for uris without a saved connection`() =
+        runBlocking<Unit> {
+            val server = FakeServer(
+                "a.mkv" to ByteArray(0),
+                "a.srt" to ByteArray(0),
+            )
+            val saved = NetworkUri.build(
+                nas,
+                "a.mkv",
+            )
+            val adHoc = "smb://user:pw@host/Media/a.mkv".toUri()
 
-        val found = finder(server).find(
-            listOf(
-                saved,
-                adHoc,
-            ),
-        )
-
-        assertEquals(
-            listOf(
-                NetworkUri.build(
-                    nas,
-                    "a.srt",
+            val found = finder(server).find(
+                listOf(
+                    saved,
+                    adHoc,
                 ),
-            ),
-            found[saved],
-        )
-        assertEquals(
-            listOf("smb://user:pw@host/Media/a.srt".toUri()),
-            found[adHoc],
-        )
-    }
+            )
+
+            assertEquals(
+                listOf(
+                    NetworkUri.build(
+                        nas,
+                        "a.srt",
+                    ),
+                ),
+                found[saved],
+            )
+            assertEquals(
+                listOf("smb://user:pw@host/Media/a.srt".toUri()),
+                found[adHoc],
+            )
+        }
 
     @Test
-    fun `an unreachable server is tried once and yields nothing`() = runTest {
+    fun `an unreachable server is tried once and yields nothing`() = runBlocking<Unit> {
         val server = FakeServer(reachable = false)
         val videos = listOf(
             "a/1.mkv",
@@ -175,7 +184,7 @@ class SmbSubtitlesTest {
     }
 
     @Test
-    fun `other protocols are not looked up`() = runTest {
+    fun `other protocols are not looked up`() = runBlocking<Unit> {
         val server = FakeServer()
         assertTrue(finder(server).find(listOf("ftp://host/a.mkv".toUri())).isEmpty())
         assertEquals(
@@ -232,6 +241,97 @@ class SmbSubtitlesTest {
         )
     }
 
+    @Test
+    fun `a server that does not answer only delays playback until the timeout`() =
+        runBlocking<Unit> {
+            val answer = CountDownLatch(1)
+            val server = FakeServer(
+                "a.mkv" to ByteArray(0),
+                beforeListing = { answer.await() },
+            )
+            val finder = finder(server).apply { lookupTimeout = 200.milliseconds }
+
+            val found = withTimeout(5.seconds) {
+                finder.find(
+                    listOf(
+                        NetworkUri.build(
+                            nas,
+                            "a.mkv",
+                        ),
+                    ),
+                )
+            }
+
+            assertEquals(
+                emptyMap<Uri, List<Uri>>(),
+                found,
+            )
+            answer.countDown()
+            withTimeout(5.seconds) { while (server.isConnected()) delay(10.milliseconds) }
+        }
+
+    @Test
+    fun `a cancelled subtitle read is not repeated`() {
+        var reads = 0
+        val server = FakeServer(
+            "a.srt" to ByteArray(0),
+            beforeReading = {
+                reads++
+                throw IOException(ExecutionException(InterruptedException()))
+            },
+        )
+
+        val error = runCatching {
+            read(
+                server,
+                NetworkUri.build(
+                    nas,
+                    "a.srt",
+                ).asNetworkSubtitle(),
+            )
+        }.exceptionOrNull()
+
+        assertTrue(
+            "$error",
+            error is InterruptedIOException,
+        )
+        assertEquals(
+            1,
+            reads,
+        )
+    }
+
+    @Test
+    fun `an unreadable subtitle is served empty so that the video still plays`() {
+        val server = FakeServer("a.mkv" to byteArrayOf(1))
+
+        assertEquals(
+            "",
+            String(
+                read(
+                    server,
+                    NetworkUri.build(
+                        nas,
+                        "a.srt",
+                    ).asNetworkSubtitle(),
+                ),
+            ),
+        )
+        val ass = String(
+            read(
+                server,
+                NetworkUri.build(
+                    nas,
+                    "a.ass",
+                ).asNetworkSubtitle(),
+            ),
+        )
+        assertTrue(
+            ass,
+            ass.startsWith("[Script Info]") && "Dialogue:" !in ass,
+        )
+    }
+
     private fun match(video: String, vararg names: String): List<String> = subtitlesFor(
         video,
         names.map {
@@ -279,8 +379,12 @@ class SmbSubtitlesTest {
     private class FakeServer(
         vararg files: Pair<String, ByteArray>,
         private val reachable: Boolean = true,
+        private val beforeListing: () -> Unit = {},
+        private val beforeReading: () -> Unit = {},
     ) : NetworkClient {
         private val files = files.toMap()
+
+        @Volatile
         private var connected = false
         val listed = mutableListOf<String>()
         var connects = 0
@@ -300,6 +404,7 @@ class SmbSubtitlesTest {
         override fun isConnected() = connected
 
         override suspend fun listFiles(path: String): Result<List<NetworkFile>> {
+            beforeListing()
             listed += path
             return Result.success(
                 files.keys.filter {
@@ -319,7 +424,9 @@ class SmbSubtitlesTest {
 
         override suspend fun fileSize(path: String) = files.getValue(path).size.toLong()
 
-        override suspend fun openStream(path: String, offset: Long): InputStream =
-            files.getValue(path).inputStream().apply { skip(offset) }
+        override suspend fun openStream(path: String, offset: Long): InputStream {
+            beforeReading()
+            return files.getValue(path).inputStream().apply { skip(offset) }
+        }
     }
 }

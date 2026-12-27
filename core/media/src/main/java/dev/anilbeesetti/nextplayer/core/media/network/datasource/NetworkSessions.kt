@@ -8,6 +8,8 @@ import dev.anilbeesetti.nextplayer.core.media.network.NetworkUri
 import dev.anilbeesetti.nextplayer.core.model.NetworkConnection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,18 +31,26 @@ class NetworkSessions(
     private val resolver: NetworkConnectionResolver,
     private val clientFactory: NetworkClientFactory,
 ) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
     private var connection: NetworkConnection? = null
     private var client: NetworkClient? = null
 
-    /** Resolves [uri] to a connected client, reusing the current one when it already fits. */
-    suspend fun target(uri: Uri): NetworkTarget = mutex.withLock {
-        val target = resolve(uri = uri)
-        NetworkTarget(
-            client = clientFor(target.connection),
-            target.filePath,
-        )
-    }
+    /**
+     * Resolves [uri] to a connected client, reusing the current one when it already fits.
+     *
+     * Runs detached from the caller: a seek often cancels it halfway, and a login that nobody
+     * waits for any more would otherwise be lost without ever being disconnected.
+     */
+    suspend fun target(uri: Uri): NetworkTarget = scope.async {
+        mutex.withLock {
+            val target = resolve(uri = uri)
+            NetworkTarget(
+                client = clientFor(target.connection),
+                target.filePath,
+            )
+        }
+    }.await()
 
     /** Disconnects the active client. The cache stays usable — the next [target] reconnects. */
     suspend fun release() = mutex.withLock {
@@ -81,6 +91,6 @@ class NetworkSessions(
     }
 
     private fun disconnectDetached(client: NetworkClient) {
-        CoroutineScope(Dispatchers.IO).launch { runCatching { client.disconnect() } }
+        scope.launch { runCatching { client.disconnect() } }
     }
 }
