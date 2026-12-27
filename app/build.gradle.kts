@@ -55,7 +55,7 @@ android {
             initWith(getByName("release"))
             signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".release"
-            versionNameSuffix = "-smb1"
+            versionNameSuffix = "-smb4"
             matchingFallbacks.add("release")
         }
     }
