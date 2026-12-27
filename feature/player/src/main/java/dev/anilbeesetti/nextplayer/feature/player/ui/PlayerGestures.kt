@@ -135,6 +135,7 @@ fun PlayerGestures(
                                 layoutDirection,
                             )
                         },
+                        canStartDrag = { !tapGestureState.isLongPressGestureInAction },
                         onDragStart = seekGestureState::onDragStart,
                         onHorizontalDrag = seekGestureState::onDrag,
                         onDragCancel = seekGestureState::onDragEnd,
@@ -160,6 +161,7 @@ fun PlayerGestures(
                                 layoutDirection,
                             )
                         },
+                        canStartDrag = { !tapGestureState.isLongPressGestureInAction },
                         onDragStart = {
                             volumeAndBrightnessGestureState.onDragStart(
                                 offset = it,

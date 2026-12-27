@@ -146,8 +146,10 @@ suspend fun PointerInputScope.detectCustomTransformGestures(
     }
 }
 
+/** Moves are ignored, and left unconsumed, for as long as [canStartDrag] returns false. */
 suspend fun PointerInputScope.detectCustomHorizontalDragGestures(
     shouldStartGesture: (Offset) -> Boolean = { true },
+    canStartDrag: () -> Boolean = { true },
     onDragStart: (Offset) -> Unit = {},
     onDragEnd: () -> Unit = {},
     onDragCancel: () -> Unit = {},
@@ -159,8 +161,10 @@ suspend fun PointerInputScope.detectCustomHorizontalDragGestures(
         if (!shouldStartGesture(down.position)) return@awaitEachGesture
         var overSlop = 0f
         val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
-            change.consume()
-            overSlop = over
+            if (canStartDrag()) {
+                change.consume()
+                overSlop = over
+            }
         }
         if (drag != null && currentEvent.changes.count { it.pressed } == 1) {
             onDragStart.invoke(drag.position)
@@ -256,8 +260,10 @@ suspend fun PointerInputScope.detectSubtitleDragGestures(
     }
 }
 
+/** Moves are ignored, and left unconsumed, for as long as [canStartDrag] returns false. */
 suspend fun PointerInputScope.detectCustomVerticalDragGestures(
     shouldStartGesture: (Offset) -> Boolean = { true },
+    canStartDrag: () -> Boolean = { true },
     onDragStart: (Offset) -> Unit = {},
     onDragEnd: () -> Unit = {},
     onDragCancel: () -> Unit = {},
@@ -268,8 +274,10 @@ suspend fun PointerInputScope.detectCustomVerticalDragGestures(
         if (!shouldStartGesture(down.position)) return@awaitEachGesture
         var overSlop = 0f
         val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
-            change.consume()
-            overSlop = over
+            if (canStartDrag()) {
+                change.consume()
+                overSlop = over
+            }
         }
         if (drag != null && currentEvent.changes.count { it.pressed } == 1) {
             onDragStart.invoke(drag.position)
