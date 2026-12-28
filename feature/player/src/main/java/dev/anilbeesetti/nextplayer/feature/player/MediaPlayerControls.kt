@@ -279,6 +279,12 @@ internal fun MediaPlayerControls(
                 },
                 onSelectSubtitleClick = { onAction(PlayerAction.SelectSubtitle) },
                 onSelectAudioClick = { onAction(PlayerAction.SelectAudio) },
+                // The system caption style brings its own color.
+                subtitleColor = state.playerPreferences.subtitleColor
+                    .takeUnless { state.playerPreferences.useSystemCaptionStyle },
+                onSubtitleColorChanged = {
+                    onAction(PlayerAction.UpdateSubtitleColor(color = it))
+                },
                 onSubtitleOptionEvent = {
                     onAction(PlayerAction.OnSubtitleOptionEvent(event = it))
                 },

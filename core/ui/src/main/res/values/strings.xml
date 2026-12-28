@@ -140,6 +140,15 @@
     <string name="sans_serif">Sans Serif</string>
     <string name="serif">Serif</string>
     <string name="subtitle_font">Subtitle font</string>
+    <string name="subtitle_color">Subtitle color</string>
+    <string name="subtitle_color_desc">Colors set in the subtitle file take priority</string>
+    <string name="subtitle_color_sample">Subtitle</string>
+    <string name="color_white">White</string>
+    <string name="color_light_gray">Light gray</string>
+    <string name="color_yellow">Yellow</string>
+    <string name="color_cyan">Cyan</string>
+    <string name="color_green">Green</string>
+    <string name="color_orange">Orange</string>
     <string name="subtitle_text_bold">Bold subtitle text</string>
     <string name="subtitle_text_bold_desc">Use bold text for subtitle</string>
     <string name="subtitle_text_size">Subtitle text size</string>

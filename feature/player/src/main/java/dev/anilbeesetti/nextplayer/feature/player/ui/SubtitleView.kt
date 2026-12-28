@@ -35,6 +35,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import dev.anilbeesetti.nextplayer.core.model.Font
+import dev.anilbeesetti.nextplayer.core.model.SubtitleColor
 import dev.anilbeesetti.nextplayer.feature.player.buttons.PlayerButtonBlackAlpha
 import dev.anilbeesetti.nextplayer.feature.player.extensions.toTypeface
 import dev.anilbeesetti.nextplayer.feature.player.state.CuesState
@@ -212,7 +213,7 @@ internal fun measureDrawnBounds(view: View): Rect? {
 }
 
 @OptIn(UnstableApi::class)
-private fun createCaptionStyle(
+internal fun createCaptionStyle(
     context: Context,
     configuration: SubtitleConfiguration,
     highlighted: Boolean,
@@ -225,7 +226,7 @@ private fun createCaptionStyle(
         CaptionStyleCompat.createFromCaptionStyle(captioningManager.userStyle)
     } else {
         CaptionStyleCompat(
-            android.graphics.Color.WHITE,
+            configuration.textColor.argb.toInt(),
             android.graphics.Color.BLACK.takeIf { configuration.showBackground }
                 ?: android.graphics.Color.TRANSPARENT,
             android.graphics.Color.TRANSPARENT,
@@ -255,6 +256,7 @@ data class SubtitleConfiguration(
     val font: Font,
     val textSize: Int,
     val textBold: Boolean,
+    val textColor: SubtitleColor,
     val applyEmbeddedStyles: Boolean,
     val useMaterialYouControls: Boolean,
     val controlsVisible: Boolean,

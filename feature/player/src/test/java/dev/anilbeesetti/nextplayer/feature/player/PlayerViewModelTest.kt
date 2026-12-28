@@ -5,6 +5,7 @@ import dev.anilbeesetti.nextplayer.core.data.repository.fake.FakeMediaRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.fake.FakePreferencesRepository
 import dev.anilbeesetti.nextplayer.core.domain.GetSortedPlaylistUseCase
 import dev.anilbeesetti.nextplayer.core.domain.GetSortedVideosUseCase
+import dev.anilbeesetti.nextplayer.core.model.SubtitleColor
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderServiceState
 import kotlinx.coroutines.Dispatchers
@@ -106,6 +107,17 @@ class PlayerViewModelTest {
         assertEquals(
             -0.4f,
             viewModel.state.value.playerPreferences.subtitleOffsetY,
+        )
+    }
+
+    @Test
+    fun `subtitle color update is saved to preferences`() = runTest(context = dispatcher) {
+        viewModel.onAction(PlayerAction.UpdateSubtitleColor(color = SubtitleColor.YELLOW))
+        runCurrent()
+
+        assertEquals(
+            SubtitleColor.YELLOW,
+            viewModel.state.value.playerPreferences.subtitleColor,
         )
     }
 

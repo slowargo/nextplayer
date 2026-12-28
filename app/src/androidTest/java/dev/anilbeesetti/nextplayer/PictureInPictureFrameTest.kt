@@ -17,6 +17,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.anilbeesetti.nextplayer.core.common.extensions.isPipFeatureSupported
 import dev.anilbeesetti.nextplayer.core.model.Font
+import dev.anilbeesetti.nextplayer.core.model.SubtitleColor
 import dev.anilbeesetti.nextplayer.core.model.VideoContentScale
 import dev.anilbeesetti.nextplayer.feature.player.PlayerContentFrame
 import dev.anilbeesetti.nextplayer.feature.player.state.rememberCuesState
@@ -76,6 +77,7 @@ class PictureInPictureFrameTest {
                     font = Font.DEFAULT,
                     textSize = 16,
                     textBold = false,
+                    textColor = SubtitleColor.WHITE,
                     applyEmbeddedStyles = false,
                     useMaterialYouControls = false,
                     controlsVisible = false,

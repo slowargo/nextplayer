@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.media3.common.Player
 import androidx.media3.extractor.metadata.Chapter
+import dev.anilbeesetti.nextplayer.core.model.SubtitleColor
 import dev.anilbeesetti.nextplayer.core.model.VideoContentScale
 import dev.anilbeesetti.nextplayer.feature.player.extensions.noRippleClickable
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode
@@ -33,6 +34,8 @@ internal fun BoxScope.OverlayShowView(
     onAudioDecoderModeSelected: (DecoderMode) -> Unit,
     onSelectSubtitleClick: () -> Unit,
     onSelectAudioClick: () -> Unit,
+    subtitleColor: SubtitleColor?,
+    onSubtitleColorChanged: (SubtitleColor) -> Unit,
     onSubtitleOptionEvent: (SubtitleOptionsEvent) -> Unit,
     onVideoContentScaleChanged: (VideoContentScale) -> Unit,
     hdrEnabled: Boolean = false,
@@ -70,6 +73,8 @@ internal fun BoxScope.OverlayShowView(
         show = overlayView == OverlayView.SUBTITLE_SELECTOR,
         player = player,
         onSelectSubtitleClick = onSelectSubtitleClick,
+        subtitleColor = subtitleColor,
+        onSubtitleColorChanged = onSubtitleColorChanged,
         onEvent = onSubtitleOptionEvent,
         onDismiss = onDismiss,
     )

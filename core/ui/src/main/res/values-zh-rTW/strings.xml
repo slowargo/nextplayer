@@ -87,6 +87,15 @@
     <string name="select_audio_track">選擇音軌</string>
     <string name="location">地點</string>
     <string name="subtitle_font">字幕字型</string>
+    <string name="subtitle_color">字幕顏色</string>
+    <string name="subtitle_color_desc">字幕檔自帶顏色時，以檔案為準</string>
+    <string name="subtitle_color_sample">字幕範例</string>
+    <string name="color_white">白色</string>
+    <string name="color_light_gray">淺灰</string>
+    <string name="color_yellow">黃色</string>
+    <string name="color_cyan">青色</string>
+    <string name="color_green">綠色</string>
+    <string name="color_orange">橙色</string>
     <string name="preferred_subtitle_lang">優先的字幕語言</string>
     <string name="a_z">A-Z</string>
     <string name="unknown_error">發生了一個未知的錯誤</string>

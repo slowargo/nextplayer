@@ -206,6 +206,7 @@ internal fun MediaPlayerContent(
                     font = playerPreferences.subtitleFont,
                     textSize = playerPreferences.subtitleTextSize,
                     textBold = playerPreferences.subtitleTextBold,
+                    textColor = playerPreferences.subtitleColor,
                     applyEmbeddedStyles = playerPreferences.applyEmbeddedStyles,
                     useMaterialYouControls = playerPreferences.useMaterialYouControls,
                     controlsVisible = controlsVisibilityState.controlsVisible &&

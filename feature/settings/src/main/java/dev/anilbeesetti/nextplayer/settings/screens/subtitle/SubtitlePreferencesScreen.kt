@@ -35,6 +35,7 @@ import dev.anilbeesetti.nextplayer.core.ui.components.ClickablePreferenceItem
 import dev.anilbeesetti.nextplayer.core.ui.components.ListSectionTitle
 import dev.anilbeesetti.nextplayer.core.ui.components.NextTopAppBar
 import dev.anilbeesetti.nextplayer.core.ui.components.PreferenceSlider
+import dev.anilbeesetti.nextplayer.core.ui.components.PreferenceSubtitleColor
 import dev.anilbeesetti.nextplayer.core.ui.components.PreferenceSwitch
 import dev.anilbeesetti.nextplayer.core.ui.components.PreferenceSwitchWithDivider
 import dev.anilbeesetti.nextplayer.core.ui.components.RadioTextButton
@@ -176,6 +177,17 @@ private fun SubtitlePreferencesScreenContent(
                             ),
                         )
                     },
+                )
+                PreferenceSubtitleColor(
+                    title = stringResource(id = R.string.subtitle_color),
+                    description = stringResource(id = R.string.subtitle_color_desc),
+                    icon = NextIcons.Appearance,
+                    enabled = state.preferences.useSystemCaptionStyle.not(),
+                    selected = state.preferences.subtitleColor,
+                    onSelect = { onAction(SubtitlePreferencesUiEvent.UpdateSubtitleColor(it)) },
+                    font = state.preferences.subtitleFont,
+                    bold = state.preferences.subtitleTextBold,
+                    showBackground = state.preferences.subtitleBackground,
                 )
                 PreferenceSwitch(
                     title = stringResource(id = R.string.subtitle_text_bold),

@@ -59,6 +59,7 @@ data class PlayerPreferences(
     val subtitleBackground: Boolean = false,
     val subtitleFont: Font = Font.DEFAULT,
     val subtitleTextBold: Boolean = true,
+    val subtitleColor: SubtitleColor = SubtitleColor.WHITE,
     val applyEmbeddedStyles: Boolean = true,
     // Vertical distance from the default subtitle spot, as a fraction of the player height.
     val subtitleOffsetY: Float = 0f,

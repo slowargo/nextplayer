@@ -128,6 +128,15 @@
     <string name="subtitle_background">字幕背景</string>
     <string name="subtitle_background_desc">启用字幕文本背景</string>
     <string name="subtitle_font">字幕字体</string>
+    <string name="subtitle_color">字幕颜色</string>
+    <string name="subtitle_color_desc">字幕文件自带颜色时，以文件为准</string>
+    <string name="subtitle_color_sample">字幕示例</string>
+    <string name="color_white">白色</string>
+    <string name="color_light_gray">浅灰</string>
+    <string name="color_yellow">黄色</string>
+    <string name="color_cyan">青色</string>
+    <string name="color_green">绿色</string>
+    <string name="color_orange">橙色</string>
     <string name="default_name">默认</string>
     <string name="sans_serif">无衬线字体</string>
     <string name="subtitle_text_bold">粗体字幕文本</string>
