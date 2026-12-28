@@ -20,6 +20,7 @@ import com.rapid7.client.dcerpc.mssrvs.ServerService
 import com.rapid7.client.dcerpc.transport.SMBTransport
 import com.rapid7.helper.smbj.share.NamedPipe
 import dev.anilbeesetti.nextplayer.core.media.network.NetworkClient
+import dev.anilbeesetti.nextplayer.core.media.network.NetworkStream
 import dev.anilbeesetti.nextplayer.core.model.NetworkConnection
 import dev.anilbeesetti.nextplayer.core.model.NetworkFile
 import java.io.IOException
@@ -255,16 +256,40 @@ class SmbClient internal constructor(
         }.getOrDefault(defaultValue = -1L)
     }
 
-    override suspend fun openStream(path: String, offset: Long): InputStream {
+    override suspend fun openStream(path: String, offset: Long): InputStream = open(
+        path = path,
+        offset = offset,
+        readSize = false,
+    ).stream
+
+    /** Asks for the size on the file that is read afterwards, instead of opening it twice. */
+    override suspend fun openSizedStream(path: String, offset: Long): NetworkStream = open(
+        path = path,
+        offset = offset,
+        readSize = true,
+    )
+
+    private suspend fun open(path: String, offset: Long, readSize: Boolean): NetworkStream {
         var opened: InputStream? = null
         try {
             return withContext(Dispatchers.IO) {
                 val (selectedShare, sharePath) = shareAndPath(path = path)
-                val (link, file) = withLink { link ->
-                    link to openReadFile(
+                val (link, file, fileSize) = withLink { link ->
+                    val file = openReadFile(
                         share = link.diskShare(name = selectedShare),
                         path = sharePath,
                     )
+                    try {
+                        ensureActive()
+                        Triple(
+                            link,
+                            file,
+                            if (readSize) file.sizeOrUnknown() else -1L,
+                        )
+                    } catch (error: Throwable) {
+                        file.closeWithoutWaiting()
+                        throw error
+                    }
                 }
                 if (!isActive) {
                     // Nobody will receive the stream, so the file must be closed here.
@@ -272,11 +297,16 @@ class SmbClient internal constructor(
                     ensureActive()
                 }
 
-                SmbFileStream(
+                val stream = SmbFileStream(
                     file = file,
                     position = offset,
                     onConnectionLost = { link.lost = true },
-                ).also { opened = it }
+                )
+                opened = stream
+                NetworkStream(
+                    stream = stream,
+                    fileSize = fileSize,
+                )
             }
         } catch (error: Throwable) {
             // The caller was cancelled while the finished stream was being handed over.
@@ -334,6 +364,14 @@ private fun Throwable.isConnectionLoss(): Boolean {
         is SMBRuntimeException, is IOException -> true
         else -> false
     }
+}
+
+/** The size in bytes, or `-1` if the server refuses to tell. Any other failure is thrown. */
+private fun SmbFile.sizeOrUnknown(): Long = try {
+    fileInformation.standardInformation.endOfFile
+} catch (error: SMBApiException) {
+    if (error.isConnectionLoss()) throw error
+    -1L
 }
 
 /**

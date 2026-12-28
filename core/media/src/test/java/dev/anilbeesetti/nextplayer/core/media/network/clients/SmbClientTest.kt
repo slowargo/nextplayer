@@ -15,6 +15,9 @@ import dev.anilbeesetti.nextplayer.core.model.NetworkFile
 import dev.anilbeesetti.nextplayer.core.model.NetworkProtocol
 import java.io.IOException
 import java.net.ServerSocket
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -290,6 +293,188 @@ class SmbClientTest {
             ).closeNoWait()
             client.disconnect()
         }
+
+    @Test
+    fun `size and stream come from a single open file`() = runBlocking {
+        val server = TestServer()
+        val file = sizedFile(size = 123L)
+        server.opens(file)
+        `when`(
+            file.read(
+                any(ByteArray::class.java),
+                eq(4L),
+                anyInt(),
+                anyInt(),
+            ),
+        ).thenAnswer { call ->
+            call.getArgument<ByteArray>(0)[0] = 9
+            1
+        }
+        val client = server.client(path = "Media")
+        client.connect().getOrThrow()
+
+        val opened = client.openSizedStream(
+            path = "movie.mkv",
+            offset = 4L,
+        )
+
+        assertEquals(
+            123L,
+            opened.fileSize,
+        )
+        assertEquals(
+            9,
+            opened.stream.read(),
+        )
+        verify(
+            file,
+            never(),
+        ).closeNoWait()
+        opened.stream.close()
+        server.verifyOpens(count = 1)
+        verify(
+            file,
+            times(1),
+        ).closeNoWait()
+        client.disconnect()
+    }
+
+    @Test
+    fun `a connection lost while reading the size is replaced and the file opened again`() =
+        runBlocking {
+            val server = TestServer()
+            val lostFile = mock(com.hierynomus.smbj.share.File::class.java)
+            `when`(lostFile.fileInformation).thenThrow(SMBRuntimeException("Connection reset"))
+            val file = sizedFile(size = 123L)
+            server.opens(
+                lostFile,
+                file,
+            )
+            `when`(
+                file.read(
+                    any(ByteArray::class.java),
+                    anyLong(),
+                    anyInt(),
+                    anyInt(),
+                ),
+            ).thenThrow(SMBRuntimeException("Connection reset"))
+            val client = server.client(path = "Media")
+            client.connect().getOrThrow()
+
+            val opened = client.openSizedStream(
+                path = "movie.mkv",
+                offset = 0L,
+            )
+
+            assertEquals(
+                123L,
+                opened.fileSize,
+            )
+            verify(lostFile).closeNoWait()
+            server.verifyOpens(count = 2)
+            verify(
+                server.connection,
+                times(2),
+            ).authenticate(any())
+            assertTrue(client.isConnected())
+
+            // The stream belongs to the new connection, so its failure must mark that one.
+            assertTrue(runCatching { opened.stream.read() }.isFailure)
+            assertFalse(client.isConnected())
+            client.disconnect()
+        }
+
+    @Test
+    fun `a refused size request still opens the stream`() = runBlocking {
+        val server = TestServer()
+        val file = mock(com.hierynomus.smbj.share.File::class.java)
+        `when`(file.fileInformation).thenThrow(
+            SMBApiException(
+                NtStatus.STATUS_ACCESS_DENIED.value,
+                SMB2MessageCommandCode.SMB2_QUERY_INFO,
+                "Denied",
+                null,
+            ),
+        )
+        server.opens(file)
+        val client = server.client(path = "Media")
+        client.connect().getOrThrow()
+
+        val opened = client.openSizedStream(
+            path = "movie.mkv",
+            offset = 0L,
+        )
+
+        assertEquals(
+            -1L,
+            opened.fileSize,
+        )
+        verify(
+            file,
+            never(),
+        ).closeNoWait()
+        opened.stream.close()
+        client.disconnect()
+    }
+
+    @Test
+    fun `an interrupted size request closes the file and keeps the connection`() = runBlocking {
+        val server = TestServer()
+        val file = mock(com.hierynomus.smbj.share.File::class.java)
+        `when`(file.fileInformation).thenThrow(SMBRuntimeException(InterruptedException()))
+        server.opens(file)
+        val client = server.client(path = "Media")
+        client.connect().getOrThrow()
+
+        val result = runCatching {
+            client.openSizedStream(
+                path = "movie.mkv",
+                offset = 0L,
+            )
+        }
+
+        assertTrue(result.isFailure)
+        verify(file).closeNoWait()
+        server.verifyOpens(count = 1)
+        assertTrue(client.isConnected())
+        client.disconnect()
+    }
+
+    @Test
+    fun `an open cancelled while reading the size closes the file`() = runBlocking {
+        val server = TestServer()
+        val information = sizedFile(size = 123L).fileInformation
+        val file = mock(com.hierynomus.smbj.share.File::class.java)
+        val sizeRequested = CountDownLatch(1)
+        val answerSize = CountDownLatch(1)
+        `when`(file.fileInformation).thenAnswer {
+            sizeRequested.countDown()
+            answerSize.await()
+            information
+        }
+        server.opens(file)
+        val client = server.client(path = "Media")
+        client.connect().getOrThrow()
+
+        val opening = async(context = Dispatchers.Default) {
+            client.openSizedStream(
+                path = "movie.mkv",
+                offset = 0L,
+            )
+        }
+        sizeRequested.await()
+        opening.cancel()
+        answerSize.countDown()
+        opening.join()
+
+        assertTrue(opening.isCancelled)
+        verify(
+            file,
+            times(1),
+        ).closeNoWait()
+        assertTrue(client.isConnected())
+        client.disconnect()
+    }
 
     /** smbj hands out one cached DiskShare per share, so closing it would break every open file. */
     @Test
@@ -630,6 +815,15 @@ class SmbClientTest {
         }
     }
 
+    private fun sizedFile(size: Long): com.hierynomus.smbj.share.File {
+        val file = mock(
+            com.hierynomus.smbj.share.File::class.java,
+            RETURNS_DEEP_STUBS,
+        )
+        `when`(file.fileInformation.standardInformation.endOfFile).thenReturn(size)
+        return file
+    }
+
     private class TestServer {
         val smbClient: SMBClient = mock(SMBClient::class.java)
         val connection: Connection = mock(Connection::class.java)
@@ -646,6 +840,34 @@ class SmbClientTest {
             `when`(connection.authenticate(any())).thenReturn(session)
             `when`(connection.isConnected).thenReturn(true)
             `when`(session.connectShare("Media")).thenReturn(share)
+        }
+
+        fun opens(vararg files: com.hierynomus.smbj.share.File) {
+            val remaining = files.iterator()
+            `when`(
+                share.openFile(
+                    anyString(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                    any(),
+                ),
+            ).thenAnswer { remaining.next() }
+        }
+
+        fun verifyOpens(count: Int) {
+            verify(
+                share,
+                times(count),
+            ).openFile(
+                eq("movie.mkv"),
+                any(),
+                any(),
+                any(),
+                any(),
+                any(),
+            )
         }
 
         fun client(
