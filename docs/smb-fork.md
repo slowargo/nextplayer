@@ -78,7 +78,7 @@ Next Player 0.22.0 已基本满足，差两点：
 ### 默认值与打包
 
 - `PlayerPreferences.kt`：长按手势默认开启，倍速由 2.0 改为 3.0。松手恢复原速是原有逻辑，没有改。
-- `PlayerGestures.kt`、`PointerInputScope.kt`：按住加速时忽略手指移动，不再误触快进、音量和亮度。
+- 长按加速时可以左右滑动调速（0.5–4.0，每档 0.1），松手回到原来的倍速。移植自上游 `e0caad308`，按住时不会误触快进、音量和亮度。
 - `app/build.gradle.kts`：`release-with-debug-signing` 的版本名加 `-smbN`，每次发布递增。
 - `app/src/release-with-debug-signing/`：应用名改为 “Next Player SMB”。
 - 包名是 `dev.anilbeesetti.nextplayer.release`，可与官方版共存。
@@ -189,8 +189,8 @@ adb install -r app/build/outputs/apk/release-with-debug-signing/app-arm64-v8a-re
 
 ## 八、合并上游时注意
 
-- **长按行为会变。** 0.23 测试版加入了“按住时左右滑动调速”。如果仍然只要按住加速，合并后需要去掉或关闭它
-  （`TapGestureState.updateLongPressSpeed`）。
+- **不要照搬上游对长按开关的迁移。** `PlayerPreferencesSerializer` 会把“没存过 `useLongPressControls`”当成关闭，
+  而我们的默认值一直是开启，照搬会让老用户的长按失效。移植 `e0caad308` 时只取了播放器部分，设置页和存储没有动。
 - **默认值会冲突。** 上游主分支已默认开启长按，倍速为 2.0，`PlayerPreferencesSerializerTest` 也按 2.0 断言，要保留 3.0 就得一起改。
 - `PlayerService.updatedMediaItemsWithMetadata` 是最可能冲突的地方。
 - 先看上游是否已支持网络字幕，如果支持了，优先用上游的实现，减少维护量。

@@ -146,10 +146,8 @@ suspend fun PointerInputScope.detectCustomTransformGestures(
     }
 }
 
-/** Moves are ignored, and left unconsumed, for as long as [canStartDrag] returns false. */
 suspend fun PointerInputScope.detectCustomHorizontalDragGestures(
     shouldStartGesture: (Offset) -> Boolean = { true },
-    canStartDrag: () -> Boolean = { true },
     onDragStart: (Offset) -> Unit = {},
     onDragEnd: () -> Unit = {},
     onDragCancel: () -> Unit = {},
@@ -161,10 +159,8 @@ suspend fun PointerInputScope.detectCustomHorizontalDragGestures(
         if (!shouldStartGesture(down.position)) return@awaitEachGesture
         var overSlop = 0f
         val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
-            if (canStartDrag()) {
-                change.consume()
-                overSlop = over
-            }
+            change.consume()
+            overSlop = over
         }
         if (drag != null && currentEvent.changes.count { it.pressed } == 1) {
             onDragStart.invoke(drag.position)
@@ -191,6 +187,64 @@ suspend fun PointerInputScope.detectCustomHorizontalDragGestures(
                 onDragCancel()
                 throw e
             }
+        }
+    }
+}
+
+/** Reserves movement and release for a single-finger hold once the long-press timeout passes. */
+internal suspend fun PointerInputScope.detectPlaybackSpeedGesture(
+    canStart: () -> Boolean,
+    shouldStartAt: (Offset) -> Boolean,
+    onStart: () -> Unit,
+    onSwipe: () -> Unit,
+    onHorizontalMove: (Float) -> Unit,
+    onEnd: () -> Unit,
+) {
+    awaitEachGesture {
+        // Skip the tap detector's consumed down event when watching for competing gestures.
+        val down = awaitFirstDown(
+            requireUnconsumed = false,
+            pass = PointerEventPass.Final,
+        )
+        if (!canStart() || !shouldStartAt(down.position)) return@awaitEachGesture
+
+        var holdPosition = down.position
+        val interrupted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Final)
+                val change = event.changes.singleOrNull() ?: break
+                if (!change.pressed || change.isConsumed) break
+                if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                    break
+                }
+                holdPosition = change.position
+            }
+            true
+        }
+        if (interrupted == true || !canStart()) return@awaitEachGesture
+
+        try {
+            onStart()
+            var hasSwiped = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (change.isConsumed) break
+                change.consume()
+                if (!change.pressed || event.changes.count { it.pressed } > 1) break
+
+                val delta = change.position - change.previousPosition
+                if (abs(delta.x) > abs(delta.y)) {
+                    val displacement = change.position.x - holdPosition.x
+                    if (!hasSwiped && abs(displacement) > viewConfiguration.touchSlop) {
+                        hasSwiped = true
+                        onSwipe()
+                    }
+                    onHorizontalMove(displacement / size.width)
+                }
+            }
+        } finally {
+            onEnd()
         }
     }
 }
@@ -260,10 +314,8 @@ suspend fun PointerInputScope.detectSubtitleDragGestures(
     }
 }
 
-/** Moves are ignored, and left unconsumed, for as long as [canStartDrag] returns false. */
 suspend fun PointerInputScope.detectCustomVerticalDragGestures(
     shouldStartGesture: (Offset) -> Boolean = { true },
-    canStartDrag: () -> Boolean = { true },
     onDragStart: (Offset) -> Unit = {},
     onDragEnd: () -> Unit = {},
     onDragCancel: () -> Unit = {},
@@ -274,10 +326,8 @@ suspend fun PointerInputScope.detectCustomVerticalDragGestures(
         if (!shouldStartGesture(down.position)) return@awaitEachGesture
         var overSlop = 0f
         val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
-            if (canStartDrag()) {
-                change.consume()
-                overSlop = over
-            }
+            change.consume()
+            overSlop = over
         }
         if (drag != null && currentEvent.changes.count { it.pressed } == 1) {
             onDragStart.invoke(drag.position)

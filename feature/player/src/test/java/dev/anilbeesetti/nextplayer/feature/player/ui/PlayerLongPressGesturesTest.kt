@@ -64,7 +64,7 @@ class PlayerLongPressGesturesTest {
     }
 
     @Test
-    fun movingSidewaysWhileHoldingOnlyKeepsTheSpeed() {
+    fun movingSidewaysWhileHoldingChangesTheSpeedUntilRelease() {
         holdThenMoveBy(
             Offset(
                 120f,
@@ -78,18 +78,19 @@ class PlayerLongPressGesturesTest {
                 seeks,
             )
             assertEquals(
-                listOf(3f),
-                speeds,
+                3f,
+                speeds.first(),
+            )
+            assertEquals(
+                4f,
+                speeds.last(),
             )
         }
         release()
         composeRule.runOnIdle {
             assertEquals(
-                listOf(
-                    3f,
-                    1f,
-                ),
-                speeds,
+                1f,
+                speeds.last(),
             )
         }
     }
