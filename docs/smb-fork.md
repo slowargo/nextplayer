@@ -33,7 +33,7 @@ Next Player 0.22.0 已基本满足，差两点：
 - `电影.srt` 和 `电影.任意内容.srt` 都算 `电影.mkv` 的字幕，完全同名的排最前，带 `forced` 的排最后（它只翻译少量对白），默认选中第一条。
 - 有 `Show.E01.mkv` 时，`Show.E01.srt` 只归它，不会同时挂到 `Show.mkv` 上。
 - `forced` 字幕不标语言，否则设置了首选字幕语言时，它会排到完整字幕前面。
-- 从文件名识别语言，如 `chs`、`cht`、`zh-CN`、`eng`、`简体`；会跳过后面的 `forced`、`sdh` 等说明。
+- 从文件名识别语言，如 `chs`、`cht`、`zh-CN`、`eng`、`简体`；会跳过后面的 `sdh`、`default` 等说明。
 
 ### 字幕颜色
 
@@ -90,7 +90,7 @@ Next Player 0.22.0 已基本满足，差两点：
 | 暂停 42 秒后再滑动 | 通过（smb3） |
 | 字幕存在但读不出来 | 视频照常播放（smb3） |
 
-单元测试 607 个，失败 6 个。原版 `v0.22.0` 在同一台 Windows 上失败的也是这 6 个，与改动无关：
+单元测试 616 个，失败 6 个。原版 `v0.22.0` 在同一台 Windows 上失败的也是这 6 个，与改动无关：
 
 - `GetFolderTreeMediaUseCaseTest`：4 个 `folderNewVideosCount_*`
 - `M3UParserTest.readsAbsoluteFileUri`
