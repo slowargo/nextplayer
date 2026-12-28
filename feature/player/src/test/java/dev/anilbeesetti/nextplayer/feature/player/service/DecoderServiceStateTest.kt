@@ -5,7 +5,10 @@ import dev.anilbeesetti.nextplayer.feature.player.model.DecoderMode
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderRecoveryStatus
 import dev.anilbeesetti.nextplayer.feature.player.model.DecoderTrackType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -104,5 +107,92 @@ class DecoderServiceStateTest {
             "invalid",
         )
         assertNull(extras.decoderMode(CustomCommands.AUDIO_DECODER_MODE_KEY))
+    }
+
+    @Test
+    fun unchangedExtrasNeedNoUpdate() {
+        val current = Bundle().apply {
+            putBoolean(
+                CustomCommands.HDR_ENABLED_KEY,
+                false,
+            )
+            putString(
+                CustomCommands.VIDEO_DECODER_MODE_KEY,
+                null,
+            )
+            putBoolean(
+                CustomCommands.SKIP_SILENCE_ENABLED_KEY,
+                true,
+            )
+        }
+        val update = Bundle().apply {
+            putBoolean(
+                CustomCommands.HDR_ENABLED_KEY,
+                false,
+            )
+            putString(
+                CustomCommands.VIDEO_DECODER_MODE_KEY,
+                null,
+            )
+        }
+
+        assertNull(current.updatedWith(update))
+    }
+
+    @Test
+    fun missingExtrasAreAddedEvenWhenFalseOrNull() {
+        val update = Bundle().apply {
+            putBoolean(
+                CustomCommands.HDR_ENABLED_KEY,
+                false,
+            )
+        }
+        val updated = Bundle().updatedWith(update)
+
+        assertFalse(updated!!.decoderServiceState().hdrEnabled)
+
+        update.putString(
+            CustomCommands.VIDEO_DECODER_MODE_KEY,
+            null,
+        )
+        assertNotNull(updated.updatedWith(update))
+    }
+
+    @Test
+    fun changedAndClearedExtrasAreUpdatedWithoutLosingOthers() {
+        val current = Bundle().apply {
+            putString(
+                CustomCommands.VIDEO_DECODER_MODE_KEY,
+                DecoderMode.HARDWARE.name,
+            )
+            putBoolean(
+                CustomCommands.SKIP_SILENCE_ENABLED_KEY,
+                true,
+            )
+        }
+
+        listOf(
+            DecoderMode.FFMPEG,
+            null,
+        ).forEach { mode ->
+            val updated = current.updatedWith(
+                Bundle().apply {
+                    putString(
+                        CustomCommands.VIDEO_DECODER_MODE_KEY,
+                        mode?.name,
+                    )
+                },
+            )
+
+            assertEquals(
+                mode,
+                updated!!.decoderServiceState().videoMode,
+            )
+            assertTrue(updated.getBoolean(CustomCommands.SKIP_SILENCE_ENABLED_KEY))
+        }
+        assertEquals(
+            DecoderMode.HARDWARE,
+            current.decoderServiceState().videoMode,
+        )
     }
 }

@@ -1428,7 +1428,7 @@ class PlayerService : MediaSessionService() {
             Build.VERSION.SDK_INT >= 31 && !isSoftwareVideo && videoDynamicRange != null &&
                 videoDynamicRange != VideoDynamicRange.SDR &&
                 (hdrToneMapping.hdrEnabled || outputRange == VideoDynamicRange.SDR)
-        session.sessionExtras = Bundle(session.sessionExtras).apply {
+        val decoderExtras = Bundle().apply {
             putBoolean(
                 CustomCommands.CAN_TOGGLE_HDR_KEY,
                 pending != null || canToggleHdr,
@@ -1478,6 +1478,8 @@ class PlayerService : MediaSessionService() {
                 recoveryState.unsupportedMode?.name,
             )
         }
+        // Media3 sends every assignment to all controllers and the system, even without a change.
+        session.sessionExtras.updatedWith(decoderExtras)?.let { session.sessionExtras = it }
     }
 
     private fun retryDecoderWith(retry: DecoderRetry): Boolean {

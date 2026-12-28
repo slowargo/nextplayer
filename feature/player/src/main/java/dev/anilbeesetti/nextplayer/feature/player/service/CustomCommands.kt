@@ -296,6 +296,14 @@ internal fun Bundle.decoderServiceState(): DecoderServiceState {
     )
 }
 
+/** Returns a copy with the entries of [update], or null if it holds all of them already. */
+@Suppress("DEPRECATION")
+internal fun Bundle.updatedWith(update: Bundle): Bundle? {
+    // A missing entry is not the same as a false or null one, since readers may default to true.
+    val isCurrent = update.keySet().all { containsKey(it) && get(it) == update.get(it) }
+    return if (isCurrent) null else Bundle(this).apply { putAll(update) }
+}
+
 suspend fun MediaController.tryDecoderFallback(): Boolean {
     val result = sendCustomCommand(
         CustomCommands.TRY_DECODER_FALLBACK.sessionCommand,
