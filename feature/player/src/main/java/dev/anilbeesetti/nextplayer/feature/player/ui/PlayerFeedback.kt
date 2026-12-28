@@ -177,7 +177,8 @@ internal fun BoxScope.PlayerGestureIndicators(
         } else {
             maxOf(
                 SpeedLabelTopPadding,
-                titleBarHeight ?: 0.dp,
+                // A hold hides the controls a moment later, so do not start below them.
+                titleBarHeight?.takeIf { !isAdjusting } ?: 0.dp,
             )
         },
         onUnlock = tapGestureState::unlockSpeed.takeIf { isLocked && canUnlockSpeed },

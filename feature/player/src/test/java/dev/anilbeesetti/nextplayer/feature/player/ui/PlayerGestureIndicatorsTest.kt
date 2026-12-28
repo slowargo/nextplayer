@@ -76,6 +76,15 @@ class PlayerGestureIndicatorsTest {
     }
 
     @Test
+    fun holdingWhileTheControlsAreShownStartsAtTheUsualPlace() {
+        titleBarHeight = 100.dp
+        showIndicators()
+
+        composeRule.runOnIdle { gestures.handleLongPress() }
+        speedLabel().assertTopPositionInRootIsEqualTo(32.dp)
+    }
+
+    @Test
     fun touchingJustBelowTheRestingLabelStillUnlocks() {
         showIndicators()
         composeRule.runOnIdle { gestures.handleLongPress() }
