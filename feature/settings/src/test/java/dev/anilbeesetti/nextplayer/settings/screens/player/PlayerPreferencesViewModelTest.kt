@@ -73,4 +73,30 @@ class PlayerPreferencesViewModelTest {
 
         assertTrue(viewModel.state.value.preferences.enableTunneledPlayback)
     }
+
+    @Test
+    fun toggleBurstBufferingUpdatesOnlyThatPreference() = runTest(context = dispatcher) {
+        val original = repository.playerPreferences.value
+        val viewModel = PlayerPreferencesViewModel(
+            preferencesRepository = repository,
+            PlayerPreferencesViewModel.Output(navigateUp = {}),
+        )
+
+        viewModel.onAction(action = PlayerPreferencesUiEvent.ToggleBurstBuffering)
+        advanceUntilIdle()
+
+        assertEquals(
+            original.copy(enableBurstBuffering = true),
+            repository.playerPreferences.value,
+        )
+        assertTrue(viewModel.state.value.preferences.enableBurstBuffering)
+
+        viewModel.onAction(action = PlayerPreferencesUiEvent.ToggleBurstBuffering)
+        advanceUntilIdle()
+
+        assertEquals(
+            original,
+            repository.playerPreferences.value,
+        )
+    }
 }

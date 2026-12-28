@@ -208,6 +208,13 @@ private fun PlayerPreferencesScreenContent(
                     isChecked = state.preferences.enableTunneledPlayback,
                     onClick = { onAction(PlayerPreferencesUiEvent.ToggleTunneledPlayback) },
                 )
+                PreferenceSwitch(
+                    title = stringResource(id = R.string.burst_buffering),
+                    description = stringResource(id = R.string.burst_buffering_description),
+                    icon = NextIcons.Network,
+                    isChecked = state.preferences.enableBurstBuffering,
+                    onClick = { onAction(PlayerPreferencesUiEvent.ToggleBurstBuffering) },
+                )
                 if (LocalContext.current.isPipFeatureSupported) {
                     PreferenceSwitch(
                         title = stringResource(id = R.string.pip_settings),

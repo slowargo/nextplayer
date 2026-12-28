@@ -52,6 +52,8 @@ class PlayerPreferencesViewModel(
 
             is PlayerPreferencesUiEvent.ToggleTunneledPlayback -> toggleTunneledPlayback()
 
+            is PlayerPreferencesUiEvent.ToggleBurstBuffering -> toggleBurstBuffering()
+
             is PlayerPreferencesUiEvent.ToggleAutoPip -> toggleAutoPip()
 
             is PlayerPreferencesUiEvent.ToggleAutoBackgroundPlay -> toggleAutoBackgroundPlay()
@@ -115,6 +117,14 @@ class PlayerPreferencesViewModel(
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
                 it.copy(enableTunneledPlayback = !it.enableTunneledPlayback)
+            }
+        }
+    }
+
+    private fun toggleBurstBuffering() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(enableBurstBuffering = !it.enableBurstBuffering)
             }
         }
     }
@@ -203,6 +213,7 @@ sealed interface PlayerPreferencesUiEvent {
     data class UpdatePlaybackResume(val resume: Resume) : PlayerPreferencesUiEvent
     data object ToggleAutoplay : PlayerPreferencesUiEvent
     data object ToggleTunneledPlayback : PlayerPreferencesUiEvent
+    data object ToggleBurstBuffering : PlayerPreferencesUiEvent
     data object ToggleAutoPip : PlayerPreferencesUiEvent
     data object ToggleAutoBackgroundPlay : PlayerPreferencesUiEvent
     data object ToggleRememberBrightnessLevel : PlayerPreferencesUiEvent

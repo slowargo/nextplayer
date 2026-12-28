@@ -14,6 +14,7 @@ data class PlayerPreferences(
     val defaultPlaybackSpeed: Float = 1.0f,
     val autoplay: Boolean = true,
     val enableTunneledPlayback: Boolean = false,
+    val enableBurstBuffering: Boolean = false,
     val autoPip: Boolean = true,
     val autoBackgroundPlay: Boolean = false,
     val loopMode: LoopMode = LoopMode.OFF,

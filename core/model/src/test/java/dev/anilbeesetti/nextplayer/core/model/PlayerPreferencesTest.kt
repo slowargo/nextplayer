@@ -34,4 +34,15 @@ class PlayerPreferencesTest {
             restored,
         )
     }
+
+    @Test
+    fun `burst buffering is off by default and survives serialization`() {
+        assertFalse(Json.decodeFromString<PlayerPreferences>(string = "{}").enableBurstBuffering)
+
+        val preferences = PlayerPreferences(enableBurstBuffering = true)
+        assertEquals(
+            preferences,
+            Json.decodeFromString<PlayerPreferences>(Json.encodeToString(value = preferences)),
+        )
+    }
 }

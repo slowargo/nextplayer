@@ -1137,6 +1137,9 @@ class PlayerService : MediaSessionService() {
                 playerPreferences.requireAudioFocus,
             )
             .setHandleAudioBecomingNoisy(playerPreferences.pauseOnHeadsetDisconnect)
+            .apply {
+                if (playerPreferences.enableBurstBuffering) setLoadControl(burstLoadControl())
+            }
             .build()
             .also {
                 it.setPlaybackSpeed(playerPreferences.defaultPlaybackSpeed)
