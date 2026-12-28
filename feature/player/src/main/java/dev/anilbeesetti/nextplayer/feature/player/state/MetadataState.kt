@@ -12,6 +12,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.PlayerStateObserver
 import androidx.media3.ui.compose.state.observeState
+import dev.anilbeesetti.nextplayer.feature.player.utils.isFromSmbFolder
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -30,16 +31,21 @@ class MetadataState(private val player: Player?) {
     var title: String? by mutableStateOf(value = null)
         private set
 
+    var isFromSmbFolder: Boolean by mutableStateOf(value = false)
+        private set
+
     private val playerStateObserver: PlayerStateObserver? = player?.observeState(
         Player.EVENT_MEDIA_METADATA_CHANGED,
         Player.EVENT_MEDIA_ITEM_TRANSITION,
     ) {
         mediaId = player.currentMediaItem?.mediaId
+        isFromSmbFolder = player.currentMediaItem?.isFromSmbFolder == true
         title = player.mediaMetadata.title?.toString()
     }
 
     suspend fun observe() {
         mediaId = player?.currentMediaItem?.mediaId
+        isFromSmbFolder = player?.currentMediaItem?.isFromSmbFolder == true
         title = player?.mediaMetadata?.title?.toString()
         playerStateObserver?.observe()
     }

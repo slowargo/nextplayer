@@ -25,7 +25,11 @@ import dev.anilbeesetti.nextplayer.feature.player.ui.preview.rememberPreviewPlay
 
 @OptIn(UnstableApi::class)
 @Composable
-fun ControlsMiddleView(modifier: Modifier = Modifier, player: Player?) {
+fun ControlsMiddleView(
+    modifier: Modifier = Modifier,
+    player: Player?,
+    onPlayNextFolder: (() -> Unit)? = null,
+) {
     val playPauseFocusRequester = remember { FocusRequester() }
     Row(
         modifier = modifier
@@ -43,7 +47,10 @@ fun ControlsMiddleView(modifier: Modifier = Modifier, player: Player?) {
             player = player,
             modifier = Modifier.focusRequester(focusRequester = playPauseFocusRequester),
         )
-        NextButton(player = player)
+        NextButton(
+            player = player,
+            onPlayNextFolder = onPlayNextFolder,
+        )
     }
 }
 

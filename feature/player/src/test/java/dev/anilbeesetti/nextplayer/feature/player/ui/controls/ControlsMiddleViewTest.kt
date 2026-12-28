@@ -11,9 +11,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -124,6 +126,51 @@ class ControlsMiddleViewTest {
         }
     }
 
+    @Test
+    fun nextOpensTheNextFolderOnlyAfterTheLastVideo() {
+        val player = composeRule.runOnIdle { TestPlayer() }
+        var foldersOpened = 0
+        try {
+            composeRule.setContent {
+                NextPlayerTheme {
+                    ControlsMiddleView(
+                        player = player,
+                        onPlayNextFolder = { foldersOpened++ },
+                    )
+                }
+            }
+            val next = composeRule.onNodeWithContentDescription(
+                composeRule.activity.getString(R.string.player_controls_next),
+            )
+
+            next.performClick()
+            composeRule.runOnIdle {
+                assertEquals(
+                    2,
+                    player.currentMediaItemIndex,
+                )
+                assertEquals(
+                    0,
+                    foldersOpened,
+                )
+                player.setNextAvailable(false)
+            }
+
+            next.performClick()
+            composeRule.runOnIdle {
+                assertEquals(
+                    1,
+                    foldersOpened,
+                )
+                player.shuffleModeEnabled = true
+            }
+
+            next.assertIsNotEnabled()
+        } finally {
+            composeRule.runOnIdle { player.release() }
+        }
+    }
+
     private fun showControls(player: Player, groupFocusRequester: FocusRequester) {
         composeRule.setContent {
             NextPlayerTheme {
@@ -151,6 +198,7 @@ class ControlsMiddleViewTest {
                         Player.COMMAND_PLAY_PAUSE,
                         Player.COMMAND_SEEK_TO_NEXT,
                         Player.COMMAND_SEEK_TO_PREVIOUS,
+                        Player.COMMAND_SET_SHUFFLE_MODE,
                     )
                     .build(),
             )
@@ -163,6 +211,25 @@ class ControlsMiddleViewTest {
             .build()
 
         override fun getState(): State = state
+
+        fun setNextAvailable(available: Boolean) {
+            state = state.buildUpon().setAvailableCommands(
+                state.availableCommands.buildUpon()
+                    .removeIf(
+                        Player.COMMAND_SEEK_TO_NEXT,
+                        !available,
+                    )
+                    .build(),
+            ).build()
+            invalidateState()
+        }
+
+        override fun handleSetShuffleModeEnabled(
+            shuffleModeEnabled: Boolean,
+        ): ListenableFuture<*> {
+            state = state.buildUpon().setShuffleModeEnabled(shuffleModeEnabled).build()
+            return Futures.immediateVoidFuture()
+        }
 
         override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
             state = state.buildUpon().setPlayWhenReady(

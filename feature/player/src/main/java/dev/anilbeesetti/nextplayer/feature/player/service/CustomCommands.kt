@@ -33,6 +33,7 @@ enum class CustomCommands(val customAction: String) {
     SET_AUDIO_DECODER_MODE(customAction = "SET_AUDIO_DECODER_MODE"),
     GET_PLAYBACK_STATS(customAction = "GET_PLAYBACK_STATS"),
     TRY_DECODER_FALLBACK(customAction = "TRY_DECODER_FALLBACK"),
+    PLAY_NEXT_FOLDER(customAction = "PLAY_NEXT_FOLDER"),
     ;
 
     val sessionCommand = SessionCommand(
@@ -73,6 +74,15 @@ enum class CustomCommands(val customAction: String) {
         const val UNSUPPORTED_DECODER_MODE_KEY = "unsupported_decoder_mode"
     }
 }
+
+/**
+ * Moves on to the first video of the next folder. The result is
+ * [SessionResult.RESULT_INFO_SKIPPED] if no folder with videos is left.
+ */
+suspend fun MediaController.playNextFolder(): Int = sendCustomCommand(
+    CustomCommands.PLAY_NEXT_FOLDER.sessionCommand,
+    Bundle.EMPTY,
+).await().resultCode
 
 suspend fun MediaController.addAudioTrack(uri: Uri): Boolean {
     val args = Bundle().apply {

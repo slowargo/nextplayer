@@ -55,6 +55,11 @@
     <string name="quick_settings">Quick Settings</string>
     <string name="autoplay_settings">Autoplay</string>
     <string name="autoplay_settings_description">Automatically play the next video in the current folder</string>
+    <string name="play_next_folder">Continue to the next folder</string>
+    <string name="play_next_folder_description">On the last video of an SMB folder, the next button opens the first video of the following folder</string>
+    <string name="opening_next_folder">Opening the next folder…</string>
+    <string name="no_next_folder">No more folders with videos</string>
+    <string name="error_opening_next_folder">Could not open the next folder</string>
     <string name="tunneled_playback">Tunneled playback</string>
     <string name="tunneled_playback_description">Use tunneled playback when supported by the device and media. May improve Dolby Vision and HDR10+ playback on Android TVs. Applies to new playback sessions.</string>
     <string name="burst_buffering">Burst network buffering (experimental)</string>

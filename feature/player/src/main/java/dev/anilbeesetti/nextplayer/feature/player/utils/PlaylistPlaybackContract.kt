@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import dev.anilbeesetti.nextplayer.core.media.network.NetworkUri
 import dev.anilbeesetti.nextplayer.core.model.PlaylistRecord
 
 object PlaylistPlaybackContract {
@@ -18,6 +19,14 @@ internal val MediaItem.playlistQueueKey: Any
         ?.getLong(PlaylistPlaybackContract.EXTRA_PLAYLIST_ITEM_ID)
         ?.takeIf { it > 0 }
         ?: mediaId
+
+/** Whether this item was queued with the rest of its folder by the list of SMB files. */
+internal val MediaItem.isFromSmbFolder: Boolean
+    get() {
+        val uri = mediaId.toUri()
+        return isExplicitPlaylistItem && playlistQueueKey == mediaId &&
+            NetworkUri.isSmbUri(uri) && NetworkUri.connectionIdOf(uri) != null
+    }
 
 private const val EXPLICIT_PLAYLIST_KEY = "dev.anilbeesetti.nextplayer.extra.EXPLICIT_PLAYLIST"
 

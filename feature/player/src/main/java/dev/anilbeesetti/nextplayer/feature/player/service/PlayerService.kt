@@ -56,11 +56,13 @@ import dev.anilbeesetti.nextplayer.core.common.extensions.getPath
 import dev.anilbeesetti.nextplayer.core.data.repository.MediaRepository
 import dev.anilbeesetti.nextplayer.core.data.repository.PreferencesRepository
 import dev.anilbeesetti.nextplayer.core.media.network.NetworkUri
+import dev.anilbeesetti.nextplayer.core.media.network.NextFolderFinder
 import dev.anilbeesetti.nextplayer.core.media.network.SmbSubtitleFinder
 import dev.anilbeesetti.nextplayer.core.media.network.datasource.NextDataSourceFactory
 import dev.anilbeesetti.nextplayer.core.model.LoopMode
 import dev.anilbeesetti.nextplayer.core.model.PlayerPreferences
 import dev.anilbeesetti.nextplayer.core.model.Resume
+import dev.anilbeesetti.nextplayer.core.model.Sort
 import dev.anilbeesetti.nextplayer.core.ui.R as coreUiR
 import dev.anilbeesetti.nextplayer.feature.player.PlayerActivity
 import dev.anilbeesetti.nextplayer.feature.player.R
@@ -90,8 +92,10 @@ import dev.anilbeesetti.nextplayer.feature.player.model.DecoderTrackType
 import dev.anilbeesetti.nextplayer.feature.player.model.VideoDynamicRange
 import dev.anilbeesetti.nextplayer.feature.player.model.playerMode
 import dev.anilbeesetti.nextplayer.feature.player.model.videoDynamicRange
+import dev.anilbeesetti.nextplayer.feature.player.utils.asExplicitPlaylistItem
 import dev.anilbeesetti.nextplayer.feature.player.utils.hasApiPosition
 import dev.anilbeesetti.nextplayer.feature.player.utils.isExplicitPlaylistItem
+import dev.anilbeesetti.nextplayer.feature.player.utils.isFromSmbFolder
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.DecoderManager
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.NextRenderersFactory
 import io.github.anilbeesetti.nextlib.media3ext.renderer.subtitleDelayMilliseconds
@@ -130,6 +134,8 @@ class PlayerService : MediaSessionService() {
     private val dataSourceFactory: NextDataSourceFactory by inject()
 
     private val smbSubtitleFinder: SmbSubtitleFinder by inject()
+
+    private val nextFolderFinder: NextFolderFinder by inject()
 
     private val mediaRepository: MediaRepository by inject()
 
@@ -954,6 +960,10 @@ class PlayerService : MediaSessionService() {
                     return@future SessionResult(SessionResult.RESULT_SUCCESS)
                 }
 
+                CustomCommands.PLAY_NEXT_FOLDER -> {
+                    return@future SessionResult(playNextFolder(session.player))
+                }
+
                 CustomCommands.GET_SUBTITLE_DELAY -> {
                     val subtitleDelay =
                         mediaSession?.player?.playerSpecificSubtitleDelayMilliseconds ?: 0
@@ -1223,6 +1233,49 @@ class PlayerService : MediaSessionService() {
             }
         }
         if (generation == playbackRequestGeneration) stopSelf()
+    }
+
+    /** Queues the videos of the next folder after the last one and moves on to them. */
+    private suspend fun playNextFolder(player: Player): Int {
+        val lastItem = player.currentMediaItem ?: return SessionError.ERROR_INVALID_STATE
+        val generation = playbackRequestGeneration
+        fun isStillLast() = generation == playbackRequestGeneration &&
+            !player.hasNextMediaItem() && player.currentMediaItem?.mediaId == lastItem.mediaId
+
+        if (!lastItem.isFromSmbFolder || !isStillLast()) return SessionError.ERROR_INVALID_STATE
+
+        val videos = findNextFolder(lastItem)
+        // The user may have picked another video or left while the server was answering.
+        if (!videos.isNullOrEmpty() && isStillLast()) {
+            player.addMediaItems(videos)
+            player.seekToNextMediaItem()
+            // The old video may have failed, which a seek alone does not recover from.
+            player.prepare()
+        }
+        return when {
+            videos == null -> SessionError.ERROR_IO
+            videos.isEmpty() -> SessionResult.RESULT_INFO_SKIPPED
+            else -> SessionResult.RESULT_SUCCESS
+        }
+    }
+
+    private suspend fun findNextFolder(lastItem: MediaItem): List<MediaItem>? {
+        val preferences = preferencesRepository.applicationPreferences.value
+        val videos = nextFolderFinder.find(
+            lastItem.mediaId.toUri(),
+            Sort(
+                preferences.networkSortBy,
+                preferences.networkSortOrder,
+            ),
+        ) ?: return null
+        return withContext(Dispatchers.Default) {
+            updatedMediaItemsWithMetadata(
+                videos.map {
+                    MediaItem.Builder().setUri(it).setMediaId(it.toString()).build()
+                        .asExplicitPlaylistItem()
+                },
+            )
+        }
     }
 
     private fun cancelPendingMediaItems() {

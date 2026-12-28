@@ -112,6 +112,7 @@ class KoinGraphTest {
                         setAudioDecoderMode = {},
                         setHdrEnabled = {},
                         tryDecoderFallback = {},
+                        playNextFolder = {},
                         requestRename = {},
                     ),
                 )

@@ -59,6 +59,7 @@ class PlayerViewModelTest {
                 setAudioDecoderMode = {},
                 setHdrEnabled = {},
                 tryDecoderFallback = {},
+                playNextFolder = {},
                 requestRename = {},
             ),
         )

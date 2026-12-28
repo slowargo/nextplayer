@@ -36,6 +36,11 @@
     <string name="player_controls_progress">播放器進度列</string>
     <string name="descending">遞減</string>
     <string name="autoplay_settings_description">自動播放目前資料夾中的下個影片</string>
+    <string name="play_next_folder">接著播放下一個資料夾</string>
+    <string name="play_next_folder_description">播放 SMB 資料夾的最後一部影片時，點「下一個」會開啟下一個資料夾的第一部影片</string>
+    <string name="opening_next_folder">正在開啟下一個資料夾…</string>
+    <string name="no_next_folder">後面沒有含影片的資料夾了</string>
+    <string name="error_opening_next_folder">無法開啟下一個資料夾</string>
     <string name="burst_buffering">網路分段緩衝（實驗性）</string>
     <string name="burst_buffering_description">播放網路影片時一次多讀一些、少讀幾次，讓 Wi-Fi 有時間休息。可能占用更多記憶體。影片位元率很高或倍速較快時沒有效果。下次開始播放時生效。</string>
     <string name="controller_timeout">控制器逾時</string>

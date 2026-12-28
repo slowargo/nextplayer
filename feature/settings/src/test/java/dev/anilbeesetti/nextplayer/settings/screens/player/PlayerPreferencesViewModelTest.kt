@@ -99,4 +99,21 @@ class PlayerPreferencesViewModelTest {
             repository.playerPreferences.value,
         )
     }
+
+    @Test
+    fun togglePlayNextFolderUpdatesOnlyThatPreference() = runTest(context = dispatcher) {
+        val original = repository.playerPreferences.value
+        val viewModel = PlayerPreferencesViewModel(
+            preferencesRepository = repository,
+            PlayerPreferencesViewModel.Output(navigateUp = {}),
+        )
+
+        viewModel.onAction(action = PlayerPreferencesUiEvent.TogglePlayNextFolder)
+        advanceUntilIdle()
+
+        assertEquals(
+            original.copy(playNextFolder = true),
+            repository.playerPreferences.value,
+        )
+    }
 }

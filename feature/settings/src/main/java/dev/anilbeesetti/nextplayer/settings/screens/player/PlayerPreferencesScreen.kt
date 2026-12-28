@@ -202,6 +202,13 @@ private fun PlayerPreferencesScreenContent(
                     onClick = { onAction(PlayerPreferencesUiEvent.ToggleAutoplay) },
                 )
                 PreferenceSwitch(
+                    title = stringResource(id = R.string.play_next_folder),
+                    description = stringResource(id = R.string.play_next_folder_description),
+                    icon = NextIcons.Folder,
+                    isChecked = state.preferences.playNextFolder,
+                    onClick = { onAction(PlayerPreferencesUiEvent.TogglePlayNextFolder) },
+                )
+                PreferenceSwitch(
                     title = stringResource(id = R.string.tunneled_playback),
                     description = stringResource(id = R.string.tunneled_playback_description),
                     icon = NextIcons.Decoder,

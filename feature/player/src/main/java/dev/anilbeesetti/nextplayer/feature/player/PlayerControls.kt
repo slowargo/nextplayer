@@ -50,6 +50,7 @@ fun PlayerControls(
     onPlayInBackgroundClick: () -> Unit,
     onToggleTimeDisplay: () -> Unit,
     onPictureInPictureClick: () -> Unit,
+    onPlayNextFolder: (() -> Unit)?,
     modifier: Modifier = Modifier,
     middleControlsModifier: Modifier = Modifier,
     dynamicRangeLabelRes: Int? = null,
@@ -134,6 +135,7 @@ fun PlayerControls(
 
             controlsVisibilityState.controlsVisible -> ControlsMiddleView(
                 player = player,
+                onPlayNextFolder = onPlayNextFolder,
                 modifier = middleControlsModifier,
             )
         }

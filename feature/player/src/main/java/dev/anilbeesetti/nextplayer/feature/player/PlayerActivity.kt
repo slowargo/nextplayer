@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +50,7 @@ import dev.anilbeesetti.nextplayer.feature.player.service.PlayerService
 import dev.anilbeesetti.nextplayer.feature.player.service.addAudioTrack
 import dev.anilbeesetti.nextplayer.feature.player.service.addSubtitleTrack
 import dev.anilbeesetti.nextplayer.feature.player.service.decoderServiceState
+import dev.anilbeesetti.nextplayer.feature.player.service.playNextFolder
 import dev.anilbeesetti.nextplayer.feature.player.service.retainPlaybackUriPermissions
 import dev.anilbeesetti.nextplayer.feature.player.service.setAudioDecoderMode
 import dev.anilbeesetti.nextplayer.feature.player.service.setHdrEnabled
@@ -115,6 +117,7 @@ class PlayerActivity : ComponentActivity() {
     private var playerApi by mutableStateOf(PlayerApi(Intent()))
     private var playbackRequestJob: Job? = null
     private var renameJob: Job? = null
+    private var nextFolderJob: Job? = null
     private var videoToRename by mutableStateOf<VideoRename?>(null)
     private var pendingGrantItems: List<MediaItem> = emptyList()
     private val playbackStateListener = object : Player.Listener {
@@ -325,8 +328,35 @@ class PlayerActivity : ComponentActivity() {
             lifecycleScope.launch { mediaController?.setAudioDecoderMode(mode = mode) }
         },
         tryDecoderFallback = { lifecycleScope.launch { mediaController?.tryDecoderFallback() } },
+        playNextFolder = ::openNextFolder,
         requestRename = ::requestVideoRename,
     )
+
+    private fun showMessage(@StringRes message: Int) {
+        Toast.makeText(
+            this,
+            message,
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+
+    private fun openNextFolder() {
+        if (nextFolderJob?.isActive == true) return
+        val controller = mediaController ?: return
+        nextFolderJob = lifecycleScope.launch {
+            showMessage(coreUiR.string.opening_next_folder)
+            // Reaching the end of the video while the server is asked would close the player.
+            val resume = controller.playWhenReady
+            controller.pause()
+            val result = controller.playNextFolder()
+            if (resume) controller.play()
+            when (result) {
+                SessionResult.RESULT_SUCCESS -> Unit
+                SessionResult.RESULT_INFO_SKIPPED -> showMessage(coreUiR.string.no_next_folder)
+                else -> showMessage(coreUiR.string.error_opening_next_folder)
+            }
+        }
+    }
 
     private fun requestVideoRename() {
         if (renameJob?.isActive == true || videoToRename != null) return
@@ -445,6 +475,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun onControllerStopped() {
         playbackRequestJob?.cancel()
+        nextFolderJob?.cancel()
         mediaController?.run {
             lastDuration = duration
             lastPosition = currentPosition

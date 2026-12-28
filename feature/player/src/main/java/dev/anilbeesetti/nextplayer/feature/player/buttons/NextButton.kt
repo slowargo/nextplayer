@@ -11,20 +11,28 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.rememberNextButtonState
+import androidx.media3.ui.compose.state.rememberShuffleButtonState
 import dev.anilbeesetti.nextplayer.core.ui.R as coreUiR
 import dev.anilbeesetti.nextplayer.feature.player.LocalControlsVisibilityState
 
+/** [onPlayNextFolder] takes over once the queue has no next video, unless it is shuffled. */
 @OptIn(UnstableApi::class)
 @Composable
-internal fun NextButton(modifier: Modifier = Modifier, player: Player?) {
+internal fun NextButton(
+    modifier: Modifier = Modifier,
+    player: Player?,
+    onPlayNextFolder: (() -> Unit)? = null,
+) {
     val state = rememberNextButtonState(player = player)
+    val shuffleState = rememberShuffleButtonState(player = player)
+    val playNextFolder = onPlayNextFolder.takeUnless { state.isEnabled || shuffleState.shuffleOn }
     val controlsVisibilityState = LocalControlsVisibilityState.current
 
     PlayerButton(
         modifier = modifier.size(48.dp),
-        enabled = state.isEnabled,
+        enabled = state.isEnabled || playNextFolder != null,
         onClick = {
-            state.onClick()
+            playNextFolder?.invoke() ?: state.onClick()
             controlsVisibilityState?.showControls()
         },
     ) {

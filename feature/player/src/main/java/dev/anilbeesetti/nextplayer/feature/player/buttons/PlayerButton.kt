@@ -18,7 +18,9 @@ import androidx.compose.material3.RippleConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,6 +55,9 @@ fun PlayerButton(
     val hapticFeedback = LocalHapticFeedback.current
     val context = LocalContext.current
     val isTv = remember { context.isTelevision }
+    // The effect below outlives recompositions, so it must not keep the first callbacks.
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnLongClick by rememberUpdatedState(onLongClick)
 
     LaunchedEffect(key1 = interactionSource) {
         var isLongPressClicked = false
@@ -61,7 +66,7 @@ fun PlayerButton(
                 is PressInteraction.Press -> {
                     isLongPressClicked = false
                     delay(viewConfiguration.longPressTimeoutMillis.milliseconds)
-                    onLongClick?.let {
+                    currentOnLongClick?.let {
                         isLongPressClicked = true
                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         it.invoke()
@@ -70,7 +75,7 @@ fun PlayerButton(
 
                 is PressInteraction.Release -> {
                     if (!isLongPressClicked) {
-                        onClick()
+                        currentOnClick()
                     }
                 }
             }

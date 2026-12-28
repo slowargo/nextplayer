@@ -41,6 +41,7 @@ class PlayerViewModel(
         val setAudioDecoderMode: (DecoderMode) -> Unit,
         val setHdrEnabled: (Boolean) -> Unit,
         val tryDecoderFallback: () -> Unit,
+        val playNextFolder: () -> Unit,
         val requestRename: () -> Unit,
     )
 
@@ -78,6 +79,8 @@ class PlayerViewModel(
             is PlayerAction.SetHdrEnabled -> output.setHdrEnabled(action.enabled)
 
             is PlayerAction.TryDecoderFallback -> output.tryDecoderFallback()
+
+            is PlayerAction.PlayNextFolder -> output.playNextFolder()
 
             is PlayerAction.UpdateDecoderServiceState -> stateInternal.update {
                 it.copy(decoderServiceState = action.state)
@@ -255,6 +258,7 @@ sealed interface PlayerAction {
     data class SetAudioDecoderMode(val mode: DecoderMode) : PlayerAction
     data class SetHdrEnabled(val enabled: Boolean) : PlayerAction
     data object TryDecoderFallback : PlayerAction
+    data object PlayNextFolder : PlayerAction
     data class UpdateDecoderServiceState(val state: DecoderServiceState) : PlayerAction
     data class UpdatePlayWhenReady(val playWhenReady: Boolean) : PlayerAction
     data class UpdatePlayerBrightness(val value: Float) : PlayerAction

@@ -50,6 +50,8 @@ class PlayerPreferencesViewModel(
 
             is PlayerPreferencesUiEvent.ToggleAutoplay -> toggleAutoplay()
 
+            is PlayerPreferencesUiEvent.TogglePlayNextFolder -> togglePlayNextFolder()
+
             is PlayerPreferencesUiEvent.ToggleTunneledPlayback -> toggleTunneledPlayback()
 
             is PlayerPreferencesUiEvent.ToggleBurstBuffering -> toggleBurstBuffering()
@@ -104,6 +106,14 @@ class PlayerPreferencesViewModel(
     private fun toggleAutoplay() {
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences { it.copy(autoplay = !it.autoplay) }
+        }
+    }
+
+    private fun togglePlayNextFolder() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(playNextFolder = !it.playNextFolder)
+            }
         }
     }
 
@@ -212,6 +222,7 @@ sealed interface PlayerPreferencesUiEvent {
     data class ShowDialog(val value: PlayerPreferenceDialog?) : PlayerPreferencesUiEvent
     data class UpdatePlaybackResume(val resume: Resume) : PlayerPreferencesUiEvent
     data object ToggleAutoplay : PlayerPreferencesUiEvent
+    data object TogglePlayNextFolder : PlayerPreferencesUiEvent
     data object ToggleTunneledPlayback : PlayerPreferencesUiEvent
     data object ToggleBurstBuffering : PlayerPreferencesUiEvent
     data object ToggleAutoPip : PlayerPreferencesUiEvent
