@@ -108,6 +108,7 @@ SMB 等网络文件列表的右上角也加了设置入口。
 - 长按时上划（约画面短边的六分之一）再松手，倍速就锁定，顶部一直显示带锁的标签；松手前划回来则取消。
   - 点标签回到第一次锁定之前的倍速。锁定时再长按，不上划就回到锁定的倍速。
   - 从倍速面板改倍速会解除锁定。切到下一个视频仍保持，画中画里也保持；熄屏、切到别的应用、转后台播放或退出则恢复原速。
+  - 画中画时再打开一个视频会多出一个播放窗口，两个窗口共用同一个锁定状态。
   - 状态在 `TapGestureState.speedLock`，手势在 `detectPlaybackSpeedGesture`，不改动默认倍速设置。
 - `app/build.gradle.kts`：`release-with-debug-signing` 的版本名加 `-smbN`，每次发布递增。
 - `app/src/release-with-debug-signing/`：应用名改为 “Next Player SMB”。

@@ -4,6 +4,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -13,8 +14,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.listen
 import androidx.media3.common.util.UnstableApi
@@ -26,6 +30,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/**
+ * Opening a video while another one is in picture-in-picture adds a second player window. Both
+ * control the same session, so they share the lock.
+ */
+private val sharedSpeedLock = mutableStateOf<SpeedLock?>(value = null)
 
 @UnstableApi
 @Composable
@@ -51,9 +61,17 @@ fun rememberTapGestureState(
             useLongPressGesture = useLongPressGesture,
             longPressSpeed = longPressSpeed,
             coroutineScope = coroutineScope,
+            speedLockState = sharedSpeedLock,
         )
     }
-    LaunchedEffect(state) { state.observe() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(
+        state,
+        lifecycle,
+    ) {
+        // Only the window in use knows whether a change comes from its own long press.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { state.observe() }
+    }
     LifecycleResumeEffect(key1 = state) {
         // Restore speed before the activity stops and releases the media controller.
         onPauseOrDispose { state.cancelLongPress() }
@@ -74,17 +92,18 @@ class TapGestureState(
     private val longPressSpeed: Float = 2.0f,
     val doubleTapGesture: DoubleTapGesture,
     val interactionSource: MutableInteractionSource = MutableInteractionSource(),
+    speedLockState: MutableState<SpeedLock?> = mutableStateOf(value = null),
 ) {
     var seekMillis by mutableLongStateOf(value = 0L)
     var isLongPressGestureInAction by mutableStateOf(value = false)
         private set
     var hasSwipedDuringLongPress by mutableStateOf(false)
         private set
-    var activeLongPressSpeed by mutableStateOf(longPressSpeed)
-        private set
     var isSpeedLockArmed by mutableStateOf(false)
         private set
-    var speedLock: SpeedLock? by mutableStateOf(null)
+    var speedLock: SpeedLock? by speedLockState
+        private set
+    var activeLongPressSpeed by mutableStateOf(speedLock?.speed ?: longPressSpeed)
         private set
 
     private var resetJob: Job? = null

@@ -1,5 +1,6 @@
 package dev.anilbeesetti.nextplayer.feature.player.state
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import dev.anilbeesetti.nextplayer.core.model.DoubleTapGesture
@@ -122,6 +123,36 @@ class TapGestureStateTest {
             speed,
         )
         assertNull(gestures.speedLock)
+    }
+
+    @Test
+    fun aSecondWindowTakesOverTheLockedSpeed() = runTest {
+        val player = mock(Player::class.java)
+        `when`(player.playbackParameters).thenReturn(PlaybackParameters(1.7f))
+        val speedLock = mutableStateOf<SpeedLock?>(null)
+        fun window() = TapGestureState(
+            player = player,
+            seekIncrementMillis = 10_000L,
+            coroutineScope = this,
+            longPressSpeed = 2.5f,
+            doubleTapGesture = DoubleTapGesture.NONE,
+            speedLockState = speedLock,
+        )
+        val first = window()
+        first.handleLongPress()
+        first.updateLongPressSpeed(0.1f)
+        first.handleSpeedLockArmedChange(armed = true)
+        first.handleOnLongPressRelease()
+
+        val second = window()
+        assertEquals(
+            3.3f,
+            second.activeLongPressSpeed,
+        )
+        second.unlockSpeed()
+
+        verify(player).setPlaybackSpeed(1.7f)
+        assertNull(first.speedLock)
     }
 
     @Test
