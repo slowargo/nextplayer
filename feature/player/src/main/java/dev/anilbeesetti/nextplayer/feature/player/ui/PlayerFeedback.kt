@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.feature.player.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -19,12 +20,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +46,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -54,6 +61,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.util.lerp
 import dev.anilbeesetti.nextplayer.core.ui.R as coreUiR
 import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
@@ -140,12 +149,10 @@ internal fun BoxScope.DpadSeekIndicator(visible: Boolean, offsetMs: Long, positi
     }
 }
 
-internal val SpeedLabelTouchPadding = 8.dp
-
 @Composable
 internal fun BoxScope.PlayerGestureIndicators(
     tapGestureState: TapGestureState,
-    topPadding: Dp,
+    titleBarHeight: Dp?,
     canUnlockSpeed: Boolean,
     isInPictureInPicture: Boolean,
 ) {
@@ -153,19 +160,34 @@ internal fun BoxScope.PlayerGestureIndicators(
 
     val isAdjusting = tapGestureState.isLongPressGestureInAction
     val isLocked = tapGestureState.speedLock != null && !isAdjusting
-    val animatedTopPadding by animateDpAsState(targetValue = topPadding)
+    // Once locked, the label stays on the picture, so it moves out of the way unless the controls
+    // are shown. The insets keep it clear of a camera hole in portrait.
+    val isResting = isLocked && titleBarHeight == null
+    val cutoutHeight = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
     PlaybackSpeedGestureIndicator(
-        modifier = Modifier
-            .padding(top = animatedTopPadding)
-            .align(Alignment.TopCenter),
+        modifier = Modifier.align(Alignment.TopCenter),
         visible = (isAdjusting || isLocked) && !isInPictureInPicture,
         speed = tapGestureState.activeLongPressSpeed,
         hasSwiped = tapGestureState.hasSwipedDuringLongPress || tapGestureState.isSpeedLockArmed,
         isLocked = isLocked || tapGestureState.isSpeedLockArmed,
         isAdjusting = isAdjusting,
+        isFaded = isResting,
+        topPadding = if (isResting) {
+            cutoutHeight + 4.dp
+        } else {
+            maxOf(
+                SpeedLabelTopPadding,
+                titleBarHeight ?: 0.dp,
+            )
+        },
         onUnlock = tapGestureState::unlockSpeed.takeIf { isLocked && canUnlockSpeed },
     )
 }
+
+private val SpeedLabelTopPadding = 24.dp
+
+/** Everything about the label that must not change any more while it fades out. */
+private data class SpeedLabelLook(val isLocked: Boolean, val isFaded: Boolean, val topPadding: Dp)
 
 @Composable
 internal fun PlaybackSpeedGestureIndicator(
@@ -175,6 +197,8 @@ internal fun PlaybackSpeedGestureIndicator(
     modifier: Modifier = Modifier,
     isLocked: Boolean = false,
     isAdjusting: Boolean = visible,
+    isFaded: Boolean = false,
+    topPadding: Dp = SpeedLabelTopPadding,
     onUnlock: (() -> Unit)? = null,
 ) {
     var hintWithinTimeout by remember { mutableStateOf(false) }
@@ -188,15 +212,40 @@ internal fun PlaybackSpeedGestureIndicator(
 
     val showHint = hintWithinTimeout && isAdjusting && !hasSwiped
     val cornerPercent by animateIntAsState(targetValue = if (showHint) 30 else 50)
+    var look by remember {
+        mutableStateOf(
+            SpeedLabelLook(
+                isLocked,
+                isFaded,
+                topPadding,
+            ),
+        )
+    }
+    if (visible) {
+        look = SpeedLabelLook(
+            isLocked,
+            isFaded,
+            topPadding,
+        )
+    }
     AnimatedVisibility(
         modifier = modifier,
         visible = visible,
         enter = fadeIn(),
         exit = fadeOut(),
     ) {
+        // Animated in here so that a label that appears again starts in the right place.
+        val fade by animateFloatAsState(targetValue = if (look.isFaded) 1f else 0f)
+        val animatedTopPadding by animateDpAsState(targetValue = look.topPadding)
+        val touchPaddingTop = minOf(
+            8.dp,
+            animatedTopPadding,
+        )
         Surface(
-            // The padding belongs to the touch target, so the small label is easy to hit.
+            // Everything after the click belongs to the touch target. Its size does not follow the
+            // shrinking label, so the label stays as easy to hit.
             modifier = Modifier
+                .padding(top = animatedTopPadding - touchPaddingTop)
                 .thenIf(condition = onUnlock != null) {
                     clickable(
                         interactionSource = null,
@@ -205,15 +254,40 @@ internal fun PlaybackSpeedGestureIndicator(
                         onClick = { onUnlock?.invoke() },
                     )
                 }
-                .padding(SpeedLabelTouchPadding),
+                .heightIn(min = 52.dp)
+                .wrapContentHeight(align = Alignment.Top)
+                .padding(top = touchPaddingTop)
+                .padding(horizontal = if (look.isFaded) 14.dp else 8.dp)
+                .padding(bottom = 8.dp),
             shape = RoundedCornerShape(percent = cornerPercent),
-            color = Color.Black.copy(alpha = 0.56f),
-            contentColor = Color.White,
+            color = Color.Black.copy(
+                alpha = lerp(
+                    0.56f,
+                    0.2f,
+                    fade,
+                ),
+            ),
+            contentColor = Color.White.copy(
+                alpha = lerp(
+                    1f,
+                    0.6f,
+                    fade,
+                ),
+            ),
         ) {
+            val shadowColor = Color.Black.copy(alpha = 0.5f * fade)
             Column(
                 modifier = Modifier.padding(
-                    horizontal = 16.dp,
-                    vertical = 8.dp,
+                    horizontal = lerp(
+                        16.dp,
+                        10.dp,
+                        fade,
+                    ),
+                    vertical = lerp(
+                        8.dp,
+                        4.dp,
+                        fade,
+                    ),
                 ),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -230,12 +304,29 @@ internal fun PlaybackSpeedGestureIndicator(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    RollingPlaybackSpeed(speed = speed)
-                    Icon(
-                        imageVector = if (isLocked) NextIcons.Lock else NextIcons.FastForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                    RollingPlaybackSpeed(
+                        speed = speed,
+                        shadowColor = shadowColor,
                     )
+                    val icon = if (look.isLocked) NextIcons.Lock else NextIcons.FastForward
+                    Box {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .offset(
+                                    x = 0.5.dp,
+                                    y = 0.5.dp,
+                                )
+                                .size(18.dp),
+                            tint = shadowColor,
+                        )
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
                 AnimatedVisibility(
                     visible = showHint,
@@ -254,12 +345,22 @@ internal fun PlaybackSpeedGestureIndicator(
 }
 
 @Composable
-private fun RollingPlaybackSpeed(speed: Float) {
+private fun RollingPlaybackSpeed(speed: Float, shadowColor: Color) {
     val label = stringResource(
         coreUiR.string.playback_speed_multiplier,
         speed,
     )
-    val style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum")
+    val style = MaterialTheme.typography.titleSmall.copy(
+        fontFeatureSettings = "tnum",
+        shadow = Shadow(
+            color = shadowColor,
+            offset = Offset(
+                1f,
+                1f,
+            ),
+            blurRadius = 4f,
+        ),
+    )
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(verticalAlignment = Alignment.Bottom) {

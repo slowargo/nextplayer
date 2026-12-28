@@ -49,7 +49,6 @@ import dev.anilbeesetti.nextplayer.feature.player.ui.DpadSeekIndicator
 import dev.anilbeesetti.nextplayer.feature.player.ui.OverlayShowView
 import dev.anilbeesetti.nextplayer.feature.player.ui.OverlayView
 import dev.anilbeesetti.nextplayer.feature.player.ui.PlayerGestureIndicators
-import dev.anilbeesetti.nextplayer.feature.player.ui.SpeedLabelTouchPadding
 import dev.anilbeesetti.nextplayer.feature.player.ui.controls.inlineTopActionCount
 import dev.anilbeesetti.nextplayer.feature.player.utils.createVideoShareIntent
 import dev.anilbeesetti.nextplayer.feature.player.utils.isMediaStoreVideo
@@ -210,10 +209,7 @@ internal fun MediaPlayerControls(
                 !controlsVisibilityState.controlsLocked
             PlayerGestureIndicators(
                 tapGestureState = tapGestureState,
-                topPadding = maxOf(
-                    24.dp,
-                    if (areControlsShown) topControlsHeight else 0.dp,
-                ) - SpeedLabelTouchPadding,
+                titleBarHeight = topControlsHeight.takeIf { areControlsShown },
                 canUnlockSpeed = !controlsVisibilityState.controlsLocked,
                 isInPictureInPicture = isInPictureInPicture,
             )
