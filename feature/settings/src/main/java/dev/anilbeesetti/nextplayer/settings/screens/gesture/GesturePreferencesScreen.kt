@@ -243,6 +243,13 @@ private fun GesturePreferencesScreenContent(
                     isChecked = state.preferences.enablePanGesture,
                     onClick = { onAction(GesturePreferencesUiEvent.ToggleEnablePanGesture) },
                 )
+                PreferenceSwitch(
+                    title = stringResource(id = R.string.tap_center_to_pause),
+                    description = stringResource(id = R.string.tap_center_to_pause_description),
+                    icon = NextIcons.Focus,
+                    isChecked = state.preferences.tapCenterToPause,
+                    onClick = { onAction(GesturePreferencesUiEvent.ToggleTapCenterToPause) },
+                )
                 PreferenceSwitchWithDivider(
                     title = stringResource(id = R.string.double_tap),
                     description = stringResource(id = R.string.double_tap_description),

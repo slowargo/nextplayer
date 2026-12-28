@@ -32,6 +32,7 @@ data class PlayerPreferences(
     val useZoomControls: Boolean = true,
     val enablePanGesture: Boolean = false,
     val doubleTapGesture: DoubleTapGesture = DoubleTapGesture.BOTH,
+    val tapCenterToPause: Boolean = false,
     val useLongPressControls: Boolean = true,
     val longPressControlsSpeed: Float = 3.0f,
     val seekIncrement: Int = DEFAULT_SEEK_INCREMENT,

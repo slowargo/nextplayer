@@ -224,6 +224,7 @@ internal fun MediaPlayerContent(
                     subtitlePositionState = subtitlePositionState,
                     hasSubtitles = cuesState.currentCues?.cues?.isNotEmpty() == true,
                     canRepositionSubtitles = cuesState.canReposition,
+                    tapCenterToPause = playerPreferences.tapCenterToPause,
                 )
             }
         }

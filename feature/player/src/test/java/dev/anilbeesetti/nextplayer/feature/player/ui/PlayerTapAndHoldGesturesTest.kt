@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
@@ -29,6 +31,7 @@ import dev.anilbeesetti.nextplayer.feature.player.state.rememberVideoZoomAndCont
 import kotlin.time.Duration.Companion.seconds
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,7 +45,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
-class PlayerLongPressGesturesTest {
+class PlayerTapAndHoldGesturesTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
@@ -50,7 +53,10 @@ class PlayerLongPressGesturesTest {
     private lateinit var volumeAndBrightness: VolumeAndBrightnessGestureState
     private val speeds = mutableListOf<Float>()
     private var seeks = 0
+    private var isPlaying = true
     private var showGestures by mutableStateOf(true)
+    private var tapCenterToPause by mutableStateOf(false)
+    private lateinit var controls: ControlsVisibilityState
 
     @Before
     fun setUp() {
@@ -175,6 +181,189 @@ class PlayerLongPressGesturesTest {
         }
     }
 
+    @Test
+    @Config(qualifiers = "w800dp-h400dp-land")
+    fun tappingTheMiddlePausesAndResumesAtOnceWithoutTogglingControls() {
+        enableTapToPause()
+
+        tapAt(
+            0.5f,
+            0.3f,
+        )
+        composeRule.runOnIdle { assertFalse(exoPlayer.playWhenReady) }
+        tapAt(
+            0.5f,
+            0.3f,
+        )
+        composeRule.runOnIdle { assertTrue(exoPlayer.playWhenReady) }
+
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.runOnIdle {
+            assertTrue(controls.controlsVisible)
+            assertEquals(
+                0,
+                seeks,
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h400dp-land")
+    fun tappingBelowOrBesideTheMiddleStillTogglesControls() {
+        enableTapToPause()
+
+        listOf(
+            0.5f to 0.8f,
+            0.1f to 0.3f,
+            0.9f to 0.3f,
+        ).forEach { (x, y) ->
+            val wasVisible = controls.controlsVisible
+            tapAt(
+                x,
+                y,
+            )
+            composeRule.mainClock.advanceTimeBy(1_000)
+            composeRule.runOnIdle {
+                assertEquals(
+                    !wasVisible,
+                    controls.controlsVisible,
+                )
+                assertTrue(exoPlayer.playWhenReady)
+            }
+        }
+
+        composeRule.onNodeWithTag("gestures").performTouchInput {
+            doubleClick(
+                percentOffset(
+                    0.9f,
+                    0.3f,
+                ),
+            )
+        }
+        composeRule.runOnIdle {
+            assertEquals(
+                1,
+                seeks,
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h400dp-land")
+    fun holdingOrUsingTwoFingersInTheMiddleDoesNotPause() {
+        enableTapToPause()
+        val gestures = composeRule.onNodeWithTag("gestures")
+        val middle = Offset(
+            0.5f,
+            0.3f,
+        )
+
+        gestures.performTouchInput {
+            down(
+                percentOffset(
+                    middle.x,
+                    middle.y,
+                ),
+            )
+        }
+        composeRule.mainClock.advanceTimeBy(1_000)
+        release()
+        // A paused video has no speed gesture to take over the hold.
+        composeRule.runOnIdle {
+            isPlaying = false
+            exoPlayer.playWhenReady = false
+        }
+        gestures.performTouchInput {
+            down(
+                percentOffset(
+                    middle.x,
+                    middle.y,
+                ),
+            )
+        }
+        composeRule.mainClock.advanceTimeBy(1_000)
+        release()
+        composeRule.runOnIdle {
+            assertFalse(exoPlayer.playWhenReady)
+            assertTrue(controls.controlsVisible)
+            exoPlayer.playWhenReady = true
+        }
+
+        gestures.performTouchInput {
+            down(
+                0,
+                percentOffset(
+                    middle.x,
+                    middle.y,
+                ),
+            )
+            down(
+                1,
+                percentOffset(
+                    middle.x + 0.05f,
+                    middle.y,
+                ),
+            )
+            up(0)
+            up(1)
+        }
+        composeRule.runOnIdle { assertTrue(exoPlayer.playWhenReady) }
+
+        composeRule.runOnIdle { controls.lockControls() }
+        tapAt(
+            middle.x,
+            middle.y,
+        )
+        composeRule.runOnIdle { assertTrue(exoPlayer.playWhenReady) }
+    }
+
+    @Test
+    fun tappingTheMiddleTogglesControlsInPortrait() {
+        enableTapToPause()
+        tapAt(
+            0.5f,
+            0.3f,
+        )
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.runOnIdle {
+            assertTrue(exoPlayer.playWhenReady)
+            assertFalse(controls.controlsVisible)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h400dp-land")
+    fun tappingTheMiddleTogglesControlsWhenTheOptionIsOff() {
+        composeRule.runOnIdle { exoPlayer.playWhenReady = true }
+        tapAt(
+            0.5f,
+            0.3f,
+        )
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.runOnIdle {
+            assertTrue(exoPlayer.playWhenReady)
+            assertFalse(controls.controlsVisible)
+        }
+    }
+
+    private fun enableTapToPause() {
+        composeRule.runOnIdle {
+            tapCenterToPause = true
+            exoPlayer.playWhenReady = true
+        }
+    }
+
+    private fun tapAt(x: Float, y: Float) {
+        composeRule.onNodeWithTag("gestures").performTouchInput {
+            click(
+                percentOffset(
+                    x,
+                    y,
+                ),
+            )
+        }
+    }
+
     private fun holdThenMoveBy(distance: Offset) {
         composeRule.onNodeWithTag("gestures").performTouchInput { down(center) }
         composeRule.mainClock.advanceTimeBy(1_000)
@@ -200,7 +389,8 @@ class PlayerLongPressGesturesTest {
         val player = object : ForwardingPlayer(exoPlayer) {
             override fun getDuration(): Long = 60_000
             override fun getCurrentPosition(): Long = 30_000
-            override fun isPlaying(): Boolean = true
+            override fun isPlaying(): Boolean = this@PlayerTapAndHoldGesturesTest.isPlaying
+            override fun getPlaybackState(): Int = STATE_READY
             override fun isCurrentMediaItemSeekable(): Boolean = true
             override fun seekTo(positionMs: Long) {
                 seeks++
@@ -248,7 +438,7 @@ class PlayerLongPressGesturesTest {
                         player,
                         5.seconds,
                         scope,
-                    )
+                    ).also { controls = it }
                 },
                 tapGestureState = remember {
                     TapGestureState(
@@ -256,7 +446,7 @@ class PlayerLongPressGesturesTest {
                         10_000,
                         coroutineScope = scope,
                         longPressSpeed = 3f,
-                        doubleTapGesture = DoubleTapGesture.NONE,
+                        doubleTapGesture = DoubleTapGesture.BOTH,
                     )
                 },
                 pictureInPictureState = remember {
@@ -271,6 +461,7 @@ class PlayerLongPressGesturesTest {
                 subtitlePositionState = remember { SubtitlePositionState(0f) {} },
                 hasSubtitles = false,
                 canRepositionSubtitles = false,
+                tapCenterToPause = tapCenterToPause,
             )
         }
     }

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import dev.anilbeesetti.nextplayer.feature.player.extensions.detectCustomHorizontalDragGestures
 import dev.anilbeesetti.nextplayer.feature.player.extensions.detectCustomTransformGestures
 import dev.anilbeesetti.nextplayer.feature.player.extensions.detectCustomVerticalDragGestures
+import dev.anilbeesetti.nextplayer.feature.player.extensions.detectImmediateTap
 import dev.anilbeesetti.nextplayer.feature.player.extensions.detectPlaybackSpeedGesture
 import dev.anilbeesetti.nextplayer.feature.player.extensions.detectSubtitleDragGestures
 import dev.anilbeesetti.nextplayer.feature.player.state.ControlsVisibilityState
@@ -53,10 +54,12 @@ fun PlayerGestures(
     subtitlePositionState: SubtitlePositionState,
     hasSubtitles: Boolean,
     canRepositionSubtitles: Boolean,
+    tapCenterToPause: Boolean = false,
 ) {
     // Read lazily: the cue can end mid-drag and must not restart the gesture handlers.
     val currentHasSubtitles by rememberUpdatedState(hasSubtitles)
     val currentCanReposition by rememberUpdatedState(canRepositionSubtitles)
+    val currentTapCenterToPause by rememberUpdatedState(tapCenterToPause)
 
     // Keep the system's swipe-to-reveal areas reserved even while the bars are hidden.
     val gestureInsets = WindowInsets.systemGestures.union(WindowInsets.systemBarsIgnoringVisibility)
@@ -111,6 +114,19 @@ fun PlayerGestures(
                                 size = size,
                             )
                         },
+                    )
+                }
+                .pointerInput(
+                    tapGestureState,
+                    controlsVisibilityState.controlsLocked,
+                    pictureInPictureState.isInPictureInPictureMode,
+                ) {
+                    if (controlsVisibilityState.controlsLocked) return@pointerInput
+                    if (pictureInPictureState.isInPictureInPictureMode) return@pointerInput
+
+                    detectImmediateTap(
+                        isInArea = { currentTapCenterToPause && size.isPauseArea(it) },
+                        onTap = tapGestureState::togglePlayPause,
                     )
                 }
                 .pointerInput(
@@ -227,6 +243,11 @@ fun PlayerGestures(
         )
     }
 }
+
+/** The middle third of a landscape player, without the bottom third where the controls are. */
+internal fun IntSize.isPauseArea(position: Offset): Boolean = width > height &&
+    position.x >= width / 3f && position.x < width * 2 / 3f &&
+    position.y < height * 2 / 3f
 
 internal fun WindowInsets.isPlayerGestureStart(
     position: Offset,

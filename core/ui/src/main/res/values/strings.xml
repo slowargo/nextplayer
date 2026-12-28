@@ -27,6 +27,8 @@
     <string name="done">Done</string>
     <string name="double_tap">Double tap gesture</string>
     <string name="double_tap_description">Select double tap gesture action</string>
+    <string name="tap_center_to_pause">Tap the middle to pause</string>
+    <string name="tap_center_to_pause_description">In landscape, a single tap in the middle pauses or resumes at once. Tap the bottom or the sides to show the controls.</string>
     <string name="error_playing_video">Error: Can\'t play video</string>
     <string name="fast_seek">Fast seeking</string>
     <string name="fast_seek_description">Seek to nearest key frame instead of exact one.</string>

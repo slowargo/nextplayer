@@ -23,6 +23,8 @@
     <string name="long_press_gesture_desc">長按以 %.1fx 速度播放</string>
     <string name="network_stream">網路串流</string>
     <string name="double_tap_description">選擇雙輕觸手勢作用</string>
+    <string name="tap_center_to_pause">輕觸中間暫停</string>
+    <string name="tap_center_to_pause_description">橫向時，輕觸畫面中間立即暫停或繼續；輕觸下方或兩側顯示控制項</string>
     <string name="oldest">最舊</string>
     <string name="play_file">開啟影片檔案進行播放</string>
     <string name="play_pause">播放/暫停</string>

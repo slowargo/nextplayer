@@ -50,6 +50,8 @@ class GesturePreferencesViewModel(
 
             is GesturePreferencesUiEvent.ToggleUseLongPressControls -> toggleUseLongPressControls()
 
+            is GesturePreferencesUiEvent.ToggleTapCenterToPause -> toggleTapCenterToPause()
+
             is GesturePreferencesUiEvent.ToggleDoubleTapGesture -> toggleDoubleTapGesture()
 
             is GesturePreferencesUiEvent.ToggleEnableBrightnessSwipeGesture ->
@@ -101,6 +103,14 @@ class GesturePreferencesViewModel(
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences {
                 it.copy(useLongPressControls = !it.useLongPressControls)
+            }
+        }
+    }
+
+    private fun toggleTapCenterToPause() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(tapCenterToPause = !it.tapCenterToPause)
             }
         }
     }
@@ -215,6 +225,7 @@ sealed interface GesturePreferencesUiEvent {
     data class ShowDialog(val value: GesturePreferenceDialog?) : GesturePreferencesUiEvent
     data class UpdateDoubleTapGesture(val gesture: DoubleTapGesture) : GesturePreferencesUiEvent
     data object ToggleUseLongPressControls : GesturePreferencesUiEvent
+    data object ToggleTapCenterToPause : GesturePreferencesUiEvent
     data object ToggleDoubleTapGesture : GesturePreferencesUiEvent
     data object ToggleEnableBrightnessSwipeGesture : GesturePreferencesUiEvent
     data object ToggleEnableVolumeSwipeGesture : GesturePreferencesUiEvent

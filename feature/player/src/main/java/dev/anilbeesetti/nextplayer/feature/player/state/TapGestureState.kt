@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import dev.anilbeesetti.nextplayer.core.model.DoubleTapGesture
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -130,6 +131,11 @@ class TapGestureState(
             }
         }
         resetDoubleTapSeekState()
+    }
+
+    /** Also pauses while the video is still buffering. */
+    fun togglePlayPause() {
+        Util.handlePlayPauseButtonAction(player)
     }
 
     fun canStartLongPress(): Boolean = useLongPressGesture && player.isPlaying

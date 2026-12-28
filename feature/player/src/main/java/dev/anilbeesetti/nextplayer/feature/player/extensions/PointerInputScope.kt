@@ -191,6 +191,37 @@ suspend fun PointerInputScope.detectCustomHorizontalDragGestures(
     }
 }
 
+/**
+ * Reports a short single-finger tap that starts in [isInArea], without waiting for a double tap.
+ * The release is always consumed there, so the regular tap detector never sees taps in that area.
+ */
+internal suspend fun PointerInputScope.detectImmediateTap(
+    isInArea: (Offset) -> Boolean,
+    onTap: () -> Unit,
+) {
+    awaitEachGesture {
+        // The tap detector consumes the down event but leaves the release to us.
+        val down = awaitFirstDown(requireUnconsumed = false)
+        if (!isInArea(down.position)) return@awaitEachGesture
+
+        var isTap = true
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.first()
+            val distance = (change.position - down.position).getDistance()
+            if (event.changes.size > 1 || distance > viewConfiguration.touchSlop) isTap = false
+            // Another gesture took over, or the system cancelled the touch.
+            if (change.isConsumed) return@awaitEachGesture
+            if (event.changes.any { it.pressed }) continue
+
+            change.consume()
+            val heldMillis = change.uptimeMillis - down.uptimeMillis
+            if (isTap && heldMillis < viewConfiguration.longPressTimeoutMillis) onTap()
+            return@awaitEachGesture
+        }
+    }
+}
+
 /** Reserves movement and release for a single-finger hold once the long-press timeout passes. */
 internal suspend fun PointerInputScope.detectPlaybackSpeedGesture(
     canStart: () -> Boolean,
