@@ -35,6 +35,8 @@
     <string name="player_controls_progress">播放器進度列</string>
     <string name="descending">遞減</string>
     <string name="autoplay_settings_description">自動播放目前資料夾中的下個影片</string>
+    <string name="burst_buffering">網路分段緩衝（實驗性）</string>
+    <string name="burst_buffering_description">播放網路影片時一次多讀一些、少讀幾次，讓 Wi-Fi 有時間休息。可能占用更多記憶體。影片位元率很高或倍速較快時沒有效果。下次開始播放時生效。</string>
     <string name="controller_timeout">控制器逾時</string>
     <string name="no_videos_found">沒有找到影片</string>
     <string name="no">否</string>

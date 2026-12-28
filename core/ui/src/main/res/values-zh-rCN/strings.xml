@@ -163,6 +163,8 @@
     <string name="delete">删除</string>
     <string name="autoplay_settings">自动播放</string>
     <string name="autoplay_settings_description">自动播放当前文件夹中的下一个视频</string>
+    <string name="burst_buffering">网络成段缓冲（实验性）</string>
+    <string name="burst_buffering_description">播放网络视频时一次多读一些、少读几次，让 Wi-Fi 有时间休息。可能占用更多内存。视频码率很高或倍速较快时没有效果。下次开始播放时生效。</string>
     <string name="best_fit">最合适</string>
     <string name="stretch">拉伸</string>
     <string name="crop">裁剪</string>
