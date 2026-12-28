@@ -93,6 +93,12 @@ class PlayerViewModel(
 
             is PlayerAction.UpdateSubtitleColor -> updateSubtitleColor(action.color)
 
+            is PlayerAction.UpdateSubtitleTextSize -> updateSubtitleTextSize(action.size)
+
+            is PlayerAction.UpdateSubtitleTextBold -> updateSubtitleTextBold(action.bold)
+
+            is PlayerAction.UpdateSubtitleBackground -> updateSubtitleBackground(action.show)
+
             is PlayerAction.SetLoopMode -> setLoopMode(action.loopMode)
 
             is PlayerAction.ToggleTimeDisplay -> toggleTimeDisplay()
@@ -135,6 +141,24 @@ class PlayerViewModel(
     private fun updateSubtitleColor(color: SubtitleColor) {
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences { it.copy(subtitleColor = color) }
+        }
+    }
+
+    private fun updateSubtitleTextSize(size: Int) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences { it.copy(subtitleTextSize = size) }
+        }
+    }
+
+    private fun updateSubtitleTextBold(bold: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences { it.copy(subtitleTextBold = bold) }
+        }
+    }
+
+    private fun updateSubtitleBackground(show: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences { it.copy(subtitleBackground = show) }
         }
     }
 
@@ -236,6 +260,9 @@ sealed interface PlayerAction {
     data class UpdatePlayerBrightness(val value: Float) : PlayerAction
     data class UpdateSubtitleOffset(val y: Float) : PlayerAction
     data class UpdateSubtitleColor(val color: SubtitleColor) : PlayerAction
+    data class UpdateSubtitleTextSize(val size: Int) : PlayerAction
+    data class UpdateSubtitleTextBold(val bold: Boolean) : PlayerAction
+    data class UpdateSubtitleBackground(val show: Boolean) : PlayerAction
     data class SetLoopMode(val loopMode: LoopMode) : PlayerAction
     data object ToggleTimeDisplay : PlayerAction
     data class OnVideoZoomEvent(val event: VideoZoomEvent) : PlayerAction

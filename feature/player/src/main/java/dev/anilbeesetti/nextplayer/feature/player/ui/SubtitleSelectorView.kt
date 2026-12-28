@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,26 +35,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import dev.anilbeesetti.nextplayer.core.model.PlayerPreferences
 import dev.anilbeesetti.nextplayer.core.model.SubtitleColor
 import dev.anilbeesetti.nextplayer.core.ui.R
 import dev.anilbeesetti.nextplayer.core.ui.components.NextOutlinedTextField
+import dev.anilbeesetti.nextplayer.core.ui.components.NextSwitch
 import dev.anilbeesetti.nextplayer.core.ui.components.SubtitleColorSelector
 import dev.anilbeesetti.nextplayer.feature.player.extensions.getName
 import dev.anilbeesetti.nextplayer.feature.player.state.SubtitleOptionsEvent
 import dev.anilbeesetti.nextplayer.feature.player.state.rememberSubtitleOptionsState
 import dev.anilbeesetti.nextplayer.feature.player.state.rememberTracksState
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private const val MIN_TEXT_SIZE = 10
+private const val MAX_TEXT_SIZE = 60
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -59,9 +73,11 @@ fun BoxScope.SubtitleSelectorView(
     show: Boolean,
     player: Player,
     onSelectSubtitleClick: () -> Unit,
-    subtitleColor: SubtitleColor?,
-    applyEmbeddedStyles: Boolean,
+    playerPreferences: PlayerPreferences,
     onSubtitleColorChanged: (SubtitleColor) -> Unit,
+    onSubtitleTextSizeChanged: (Int) -> Unit,
+    onSubtitleTextBoldChanged: (Boolean) -> Unit,
+    onSubtitleBackgroundChanged: (Boolean) -> Unit,
     onEvent: (SubtitleOptionsEvent) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
@@ -115,20 +131,16 @@ fun BoxScope.SubtitleSelectorView(
                     onDismiss()
                 },
             ) { Text(text = stringResource(R.string.open_subtitle)) }
-            if (subtitleColor != null) {
-                // The panel stays open so that the colors can be compared on the picture.
+            // The system caption style brings its own look.
+            if (!playerPreferences.useSystemCaptionStyle) {
+                // The panel stays open so that the styles can be compared on the picture.
                 Spacer(modifier = Modifier.size(16.dp))
-                Text(text = stringResource(R.string.subtitle_color))
-                if (applyEmbeddedStyles) {
-                    Text(
-                        text = stringResource(R.string.subtitle_color_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                SubtitleColorSelector(
-                    selected = subtitleColor,
-                    onSelect = onSubtitleColorChanged,
+                SubtitleStyleOptions(
+                    playerPreferences = playerPreferences,
+                    onColorChanged = onSubtitleColorChanged,
+                    onTextSizeChanged = onSubtitleTextSizeChanged,
+                    onTextBoldChanged = onSubtitleTextBoldChanged,
+                    onBackgroundChanged = onSubtitleBackgroundChanged,
                 )
             }
             Spacer(modifier = Modifier.size(16.dp))
@@ -142,6 +154,102 @@ fun BoxScope.SubtitleSelectorView(
                 onValueChange = { subtitleOptionsState.setSpeed(speed = it) },
             )
         }
+    }
+}
+
+@Composable
+private fun SubtitleStyleOptions(
+    playerPreferences: PlayerPreferences,
+    onColorChanged: (SubtitleColor) -> Unit,
+    onTextSizeChanged: (Int) -> Unit,
+    onTextBoldChanged: (Boolean) -> Unit,
+    onBackgroundChanged: (Boolean) -> Unit,
+) {
+    Text(text = stringResource(R.string.subtitle_color))
+    if (playerPreferences.applyEmbeddedStyles) {
+        Text(
+            text = stringResource(R.string.subtitle_color_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    SubtitleColorSelector(
+        selected = playerPreferences.subtitleColor,
+        onSelect = onColorChanged,
+    )
+    Spacer(modifier = Modifier.size(16.dp))
+    TextSizeSlider(
+        value = playerPreferences.subtitleTextSize,
+        onValueChange = onTextSizeChanged,
+    )
+    SwitchRow(
+        text = stringResource(R.string.subtitle_text_bold),
+        checked = playerPreferences.subtitleTextBold,
+        onCheckedChange = onTextBoldChanged,
+    )
+    SwitchRow(
+        text = stringResource(R.string.subtitle_background),
+        checked = playerPreferences.subtitleBackground,
+        onCheckedChange = onBackgroundChanged,
+    )
+}
+
+@Composable
+private fun TextSizeSlider(value: Int, onValueChange: (Int) -> Unit) {
+    val title = stringResource(R.string.subtitle_text_size)
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            text = title,
+            modifier = Modifier.weight(weight = 1f),
+        )
+        Text(text = value.toString())
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Slider(
+            value = value.toFloat(),
+            valueRange = MIN_TEXT_SIZE.toFloat()..MAX_TEXT_SIZE.toFloat(),
+            // One stop for each size, so that the arrow keys on a remote move by one.
+            steps = MAX_TEXT_SIZE - MIN_TEXT_SIZE - 1,
+            onValueChange = {
+                val size = it.roundToInt()
+                if (size != value) onValueChange(size)
+            },
+            modifier = Modifier
+                .weight(weight = 1f)
+                .semantics { contentDescription = title },
+        )
+        IconButton(onClick = { onValueChange(PlayerPreferences.DEFAULT_SUBTITLE_TEXT_SIZE) }) {
+            Icon(
+                painter = painterResource(R.drawable.ic_reset),
+                contentDescription = stringResource(R.string.reset),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape = RoundedCornerShape(4.dp))
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.weight(weight = 1f),
+        )
+        NextSwitch(
+            checked = checked,
+            onCheckedChange = null,
+        )
     }
 }
 

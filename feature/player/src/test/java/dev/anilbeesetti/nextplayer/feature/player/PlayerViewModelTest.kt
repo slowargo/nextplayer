@@ -122,6 +122,22 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun `subtitle text style updates are saved to preferences`() = runTest(context = dispatcher) {
+        viewModel.onAction(PlayerAction.UpdateSubtitleTextSize(size = 32))
+        viewModel.onAction(PlayerAction.UpdateSubtitleTextBold(bold = false))
+        viewModel.onAction(PlayerAction.UpdateSubtitleBackground(show = true))
+        runCurrent()
+
+        val saved = viewModel.state.value.playerPreferences
+        assertEquals(
+            32,
+            saved.subtitleTextSize,
+        )
+        assertFalse(saved.subtitleTextBold)
+        assertTrue(saved.subtitleBackground)
+    }
+
+    @Test
     fun `queued toggles use latest preferences and preserve playback state`() =
         runTest(context = dispatcher) {
             preferences.updatePlayerPreferences { it.copy(showRemainingTime = false) }
