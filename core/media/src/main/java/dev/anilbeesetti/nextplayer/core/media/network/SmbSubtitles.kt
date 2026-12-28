@@ -153,16 +153,31 @@ internal fun subtitlesFor(videoName: String, files: List<NetworkFile>): List<Net
                     )
                 },
                 {
-                    it.name.baseName.drop(videoBase.length).lowercase().split(
-                        '.',
-                        '-',
-                        '_',
-                    ).any { tag -> tag == "forced" || tag == "foreign" }
+                    subtitleTags(
+                        it.name,
+                        videoName,
+                    ).isForcedSubtitle
                 },
                 { it.name.lowercase() },
             ),
         )
 }
+
+/** The parts of [subtitleName] after the name of its video: `en`, `forced` for `a.en.forced.srt`. */
+fun subtitleTags(subtitleName: String, videoName: String): List<String> = subtitleName.baseName
+    .drop(videoName.baseName.length)
+    .lowercase()
+    .split('.')
+    .filter { it.isNotEmpty() }
+
+/** Whether these [subtitleTags] mark a subtitle that only covers some of the dialogue. */
+val List<String>.isForcedSubtitle: Boolean
+    get() = any { tag ->
+        tag.split(
+            '-',
+            '_',
+        ).any { it == "forced" || it == "foreign" }
+    }
 
 private val String.baseName: String get() = substringBeforeLast('.')
 

@@ -18,7 +18,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutionException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
@@ -306,6 +308,39 @@ class SmbSubtitlesTest {
         }
 
     @Test
+    fun `logins of cancelled loads are skipped`() = runBlocking<Unit> {
+        val firstLogin = CountDownLatch(1)
+        val started = CountDownLatch(1)
+        val server = FakeServer(
+            reachable = false,
+            beforeConnecting = {
+                started.countDown()
+                firstLogin.await()
+            },
+        )
+        val sessions = NetworkSessions(
+            resolver = { nas },
+            clientFactory = { server },
+        )
+        val uri = NetworkUri.build(
+            nas,
+            "a.mkv",
+        )
+
+        val loads = List(5) { launch(Dispatchers.IO) { runCatching { sessions.target(uri) } } }
+        started.await()
+        delay(200.milliseconds)
+        loads.forEach { it.cancel() }
+        firstLogin.countDown()
+        withTimeout(5.seconds) { sessions.release() }
+
+        assertEquals(
+            1,
+            server.connects,
+        )
+    }
+
+    @Test
     fun `a cancelled subtitle read is not repeated`() {
         var reads = 0
         val server = FakeServer(
@@ -414,6 +449,7 @@ class SmbSubtitlesTest {
     private class FakeServer(
         vararg files: Pair<String, ByteArray>,
         private val reachable: Boolean = true,
+        private val beforeConnecting: () -> Unit = {},
         private val beforeListing: () -> Unit = {},
         private val beforeReading: () -> Unit = {},
     ) : NetworkClient {
@@ -428,6 +464,7 @@ class SmbSubtitlesTest {
 
         override suspend fun connect(): Result<Unit> {
             connects++
+            beforeConnecting()
             connected = reachable
             return if (reachable) Result.success(Unit) else Result.failure(IOException("offline"))
         }

@@ -1319,6 +1319,7 @@ class PlayerService : MediaSessionService() {
                     }
                     .mapIndexed { index, subtitleUri ->
                         subtitleUri.toNetworkSubtitleConfiguration(
+                            videoName = uri.lastPathSegment.orEmpty(),
                             encoding = playerPreferences.subtitleTextEncoding,
                             isSelected = index == 0,
                         )

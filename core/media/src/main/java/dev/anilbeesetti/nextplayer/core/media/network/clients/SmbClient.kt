@@ -255,27 +255,35 @@ class SmbClient internal constructor(
         }.getOrDefault(defaultValue = -1L)
     }
 
-    override suspend fun openStream(path: String, offset: Long): InputStream =
-        withContext(Dispatchers.IO) {
-            val (selectedShare, sharePath) = shareAndPath(path = path)
-            val (link, file) = withLink { link ->
-                link to openReadFile(
-                    share = link.diskShare(name = selectedShare),
-                    path = sharePath,
-                )
-            }
-            if (!isActive) {
-                // Nobody will receive the stream, so the file must be closed here.
-                file.closeWithoutWaiting()
-                ensureActive()
-            }
+    override suspend fun openStream(path: String, offset: Long): InputStream {
+        var opened: InputStream? = null
+        try {
+            return withContext(Dispatchers.IO) {
+                val (selectedShare, sharePath) = shareAndPath(path = path)
+                val (link, file) = withLink { link ->
+                    link to openReadFile(
+                        share = link.diskShare(name = selectedShare),
+                        path = sharePath,
+                    )
+                }
+                if (!isActive) {
+                    // Nobody will receive the stream, so the file must be closed here.
+                    file.closeWithoutWaiting()
+                    ensureActive()
+                }
 
-            SmbFileStream(
-                file = file,
-                position = offset,
-                onConnectionLost = { link.lost = true },
-            )
+                SmbFileStream(
+                    file = file,
+                    position = offset,
+                    onConnectionLost = { link.lost = true },
+                ).also { opened = it }
+            }
+        } catch (error: Throwable) {
+            // The caller was cancelled while the finished stream was being handed over.
+            opened?.close()
+            throw error
         }
+    }
 
     private fun Link.diskShare(name: String) = session.connectShare(name) as DiskShare
 

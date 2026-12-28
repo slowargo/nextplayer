@@ -105,8 +105,12 @@ fun PlayerGestures(
                             )
                         },
                         onPress = {
-                            tryAwaitRelease()
-                            tapGestureState.handleOnLongPressRelease()
+                            // Entering picture-in-picture cancels this without a release.
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                tapGestureState.handleOnLongPressRelease()
+                            }
                         },
                         onLongPress = {
                             if (controlsVisibilityState.controlsLocked) return@detectTapGestures

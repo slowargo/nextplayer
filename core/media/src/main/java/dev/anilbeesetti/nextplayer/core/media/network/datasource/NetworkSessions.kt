@@ -8,8 +8,11 @@ import dev.anilbeesetti.nextplayer.core.media.network.NetworkUri
 import dev.anilbeesetti.nextplayer.core.model.NetworkConnection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -40,17 +43,22 @@ class NetworkSessions(
      * Resolves [uri] to a connected client, reusing the current one when it already fits.
      *
      * Runs detached from the caller: a seek often cancels it halfway, and a login that nobody
-     * waits for any more would otherwise be lost without ever being disconnected.
+     * waits for any more would otherwise be lost without ever being disconnected. A login that has
+     * not started yet is skipped, or those of many cancelled seeks would run one after another.
      */
-    suspend fun target(uri: Uri): NetworkTarget = scope.async {
-        mutex.withLock {
-            val target = resolve(uri = uri)
-            NetworkTarget(
-                client = clientFor(target.connection),
-                target.filePath,
-            )
-        }
-    }.await()
+    suspend fun target(uri: Uri): NetworkTarget {
+        val caller = currentCoroutineContext()[Job]
+        return scope.async {
+            mutex.withLock {
+                caller?.ensureActive()
+                val target = resolve(uri = uri)
+                NetworkTarget(
+                    client = clientFor(target.connection),
+                    target.filePath,
+                )
+            }
+        }.await()
+    }
 
     /** Disconnects the active client. The cache stays usable — the next [target] reconnects. */
     suspend fun release() = mutex.withLock {

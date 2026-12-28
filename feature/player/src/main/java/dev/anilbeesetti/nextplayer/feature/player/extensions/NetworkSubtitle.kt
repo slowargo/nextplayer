@@ -5,6 +5,8 @@ import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import dev.anilbeesetti.nextplayer.core.media.network.asNetworkSubtitle
+import dev.anilbeesetti.nextplayer.core.media.network.isForcedSubtitle
+import dev.anilbeesetti.nextplayer.core.media.network.subtitleTags
 import java.util.Locale
 
 private val chineseTags = setOf(
@@ -53,30 +55,33 @@ private val kindTags = setOf(
 
 /** Attaches a subtitle that stays on the server until the player reads it. */
 internal fun Uri.toNetworkSubtitleConfiguration(
+    videoName: String,
     encoding: String,
     isSelected: Boolean,
 ): MediaItem.SubtitleConfiguration {
     val name = lastPathSegment.orEmpty()
+    val tags = subtitleTags(
+        name,
+        videoName,
+    )
     return MediaItem.SubtitleConfiguration.Builder(asNetworkSubtitle(encoding = encoding))
         .setId(toString())
         .setMimeType(Uri.encode(name.lowercase()).toUri().getSubtitleMime())
-        .setLanguage(subtitleLanguage(name = name))
+        // A preferred language outranks the default flag, so a forced subtitle with a language would
+        // be chosen over a complete one without.
+        .setLanguage(if (tags.isForcedSubtitle) null else subtitleLanguage(tags = tags))
         .setLabel(name)
         .setSelectionFlags(if (isSelected) C.SELECTION_FLAG_DEFAULT else 0)
         .build()
 }
 
-/** Language from a name such as `movie.zh-CN.srt` or `movie.chs&eng.forced.ass`, or null. */
-internal fun subtitleLanguage(name: String): String? {
-    val tags = name.substringBeforeLast('.')
-        .lowercase()
-        .split('.')
-        .drop(1)
-        .dropLastWhile { it in kindTags }
-    val language = tags.lastOrNull()?.let(::languageOfTag)
+/** Language from the [subtitleTags] of a name such as `movie.zh-CN.srt` or `movie.chs&eng.sdh.ass`. */
+internal fun subtitleLanguage(tags: List<String>): String? {
+    val languageTags = tags.dropLastWhile { it in kindTags }
+    val language = languageTags.lastOrNull()?.let(::languageOfTag)
     // `hi` also stands for hearing impaired, as in `movie.en.hi.srt`.
-    if (language != "hi" || tags.size < 2) return language
-    return languageOfTag(tags[tags.lastIndex - 1]) ?: language
+    if (language != "hi" || languageTags.size < 2) return language
+    return languageOfTag(languageTags[languageTags.lastIndex - 1]) ?: language
 }
 
 private fun languageOfTag(text: String): String? {

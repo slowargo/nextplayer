@@ -1,8 +1,11 @@
 package dev.anilbeesetti.nextplayer.feature.player.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
@@ -47,6 +50,7 @@ class PlayerLongPressGesturesTest {
     private lateinit var volumeAndBrightness: VolumeAndBrightnessGestureState
     private val speeds = mutableListOf<Float>()
     private var seeks = 0
+    private var showGestures by mutableStateOf(true)
 
     @Before
     fun setUp() {
@@ -147,6 +151,29 @@ class PlayerLongPressGesturesTest {
         release()
     }
 
+    @Test
+    fun removingTheGesturesDuringAHoldRestoresTheSpeed() {
+        composeRule.onNodeWithTag("gestures").performTouchInput { down(center) }
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.runOnIdle {
+            assertEquals(
+                listOf(3f),
+                speeds,
+            )
+            showGestures = false
+        }
+
+        composeRule.runOnIdle {
+            assertEquals(
+                listOf(
+                    3f,
+                    1f,
+                ),
+                speeds,
+            )
+        }
+    }
+
     private fun holdThenMoveBy(distance: Offset) {
         composeRule.onNodeWithTag("gestures").performTouchInput { down(center) }
         composeRule.mainClock.advanceTimeBy(1_000)
@@ -212,6 +239,7 @@ class PlayerLongPressGesturesTest {
                     coroutineScope = scope,
                 ).also { volumeAndBrightness = it }
             }
+            if (!showGestures) return@setContent
             PlayerGestures(
                 modifier = Modifier.testTag("gestures"),
                 controlsVisibilityState = remember {

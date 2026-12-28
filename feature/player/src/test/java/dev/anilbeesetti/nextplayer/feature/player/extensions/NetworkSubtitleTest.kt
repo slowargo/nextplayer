@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.feature.player.extensions
 import androidx.core.net.toUri
 import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
+import dev.anilbeesetti.nextplayer.core.media.network.subtitleTags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -15,66 +16,67 @@ class NetworkSubtitleTest {
     fun `reads the language from the file name`() {
         assertEquals(
             "zh",
-            subtitleLanguage("movie.zh-CN.srt"),
+            languageOf("movie.zh-CN.srt"),
         )
         assertEquals(
             "zh",
-            subtitleLanguage("movie.chs&eng.ass"),
+            languageOf("movie.chs&eng.ass"),
         )
         assertEquals(
             "zh",
-            subtitleLanguage("movie.chi.srt"),
+            languageOf("movie.chi.srt"),
         )
         assertEquals(
             "eng",
-            subtitleLanguage("movie.eng.srt"),
+            languageOf("movie.eng.srt"),
         )
         assertEquals(
             "en",
-            subtitleLanguage("movie.en.srt"),
+            languageOf("movie.en.srt"),
         )
         assertEquals(
             "en",
-            subtitleLanguage("movie.en.forced.srt"),
+            languageOf("movie.en.forced.srt"),
         )
         assertEquals(
             "zh",
-            subtitleLanguage("movie.chs.default.ass"),
+            languageOf("movie.chs.default.ass"),
         )
         assertEquals(
             "en",
-            subtitleLanguage("movie.en.hi.srt"),
+            languageOf("movie.en.hi.srt"),
         )
         assertEquals(
             "hi",
-            subtitleLanguage("movie.hi.srt"),
+            languageOf("movie.hi.srt"),
         )
         assertEquals(
             "de",
-            subtitleLanguage("movie.ger.srt"),
+            languageOf("movie.ger.srt"),
         )
         assertEquals(
             "fr",
-            subtitleLanguage("movie.fre.sdh.srt"),
+            languageOf("movie.fre.sdh.srt"),
         )
         assertEquals(
             "zh",
-            subtitleLanguage("movie.简体&英文.ass"),
+            languageOf("movie.简体&英文.ass"),
         )
         assertEquals(
             "ja",
-            subtitleLanguage("movie.jp.srt"),
+            languageOf("movie.jp.srt"),
         )
-        assertNull(subtitleLanguage("movie.forced.srt"))
-        assertNull(subtitleLanguage("en.srt"))
-        assertNull(subtitleLanguage("movie.srt"))
-        assertNull(subtitleLanguage("movie.1080p.srt"))
+        assertNull(languageOf("movie.forced.srt"))
+        assertNull(languageOf("en.srt"))
+        assertNull(languageOf("movie.srt"))
+        assertNull(languageOf("movie.1080p.srt"))
     }
 
     @Test
     fun `configuration keeps the original uri as its id`() {
         val uri = "smb://nas/dir/Movie%20%231.chs.ASS?cid=3".toUri()
         val configuration = uri.toNetworkSubtitleConfiguration(
+            videoName = "Movie #1.mkv",
             encoding = "",
             isSelected = true,
         )
@@ -104,4 +106,47 @@ class NetworkSubtitleTest {
             configuration.selectionFlags,
         )
     }
+
+    @Test
+    fun `parts of the video name are not a language`() {
+        assertNull(
+            subtitleLanguage(
+                subtitleTags(
+                    "Movie.2020.KR.srt",
+                    "Movie.2020.KR.mkv",
+                ),
+            ),
+        )
+        assertEquals(
+            "en",
+            subtitleLanguage(
+                subtitleTags(
+                    "Movie.2020.KR.en.srt",
+                    "Movie.2020.KR.mkv",
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `a forced subtitle has no language so that a preferred language does not choose it`() {
+        val configuration = "smb://nas/Movie.en.forced.srt".toUri().toNetworkSubtitleConfiguration(
+            videoName = "Movie.mkv",
+            encoding = "",
+            isSelected = false,
+        )
+
+        assertNull(configuration.language)
+        assertEquals(
+            "Movie.en.forced.srt",
+            configuration.label,
+        )
+    }
+
+    private fun languageOf(name: String) = subtitleLanguage(
+        subtitleTags(
+            name,
+            "movie.mkv",
+        ),
+    )
 }
