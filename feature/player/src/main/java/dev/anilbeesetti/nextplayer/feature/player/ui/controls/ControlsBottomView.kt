@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
@@ -84,6 +85,7 @@ fun ControlsBottomView(
     onPlayInBackgroundClick: () -> Unit,
     onSeek: (Long) -> Unit,
     onSeekEnd: () -> Unit,
+    centerContent: (@Composable () -> Unit)? = null,
 ) {
     val systemBarsPadding = WindowInsets.systemBars.union(
         WindowInsets.displayCutout,
@@ -221,54 +223,69 @@ fun ControlsBottomView(
                 onSeek = { onSeek(it.toLong()) },
                 onSeekFinished = { onSeekEnd() },
             )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(state = rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(
-                    8.dp,
-                    alignment = controlsAlignment,
-                ),
-            ) {
-                PlayerButton(onClick = onLockControlsClick) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_lock_open),
-                        contentDescription = null,
-                    )
-                }
-                PlayerButton(
-                    onClick = onVideoContentScaleClick,
-                    onLongClick = onVideoContentScaleLongClick,
+            val iconsAtStart = controlsAlignment == Alignment.Start
+            val icons: @Composable (Modifier) -> Unit = { iconsModifier ->
+                Row(
+                    modifier = iconsModifier.horizontalScroll(state = rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(
+                        8.dp,
+                        alignment = controlsAlignment,
+                    ),
                 ) {
-                    Icon(
-                        painter = painterResource(videoContentScale.drawableRes()),
-                        contentDescription = null,
-                    )
-                }
-                if (isPipSupported) {
-                    PlayerButton(onClick = onPictureInPictureClick) {
+                    PlayerButton(onClick = onLockControlsClick) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_pip),
+                            painter = painterResource(R.drawable.ic_lock_open),
                             contentDescription = null,
                         )
                     }
+                    PlayerButton(
+                        onClick = onVideoContentScaleClick,
+                        onLongClick = onVideoContentScaleLongClick,
+                    ) {
+                        Icon(
+                            painter = painterResource(videoContentScale.drawableRes()),
+                            contentDescription = null,
+                        )
+                    }
+                    if (isPipSupported) {
+                        PlayerButton(onClick = onPictureInPictureClick) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_pip),
+                                contentDescription = null,
+                            )
+                        }
+                    }
+                    PlayerButton(onClick = onPlayInBackgroundClick) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_headset),
+                            contentDescription = null,
+                        )
+                    }
+                    LoopButton(player = player)
+                    ShuffleButton(player = player)
+                    if (useCompactControls) {
+                        PlaybackSpeedButton(
+                            player = player,
+                            onClick = onPlaybackSpeedClick,
+                            useBottomRowStyle = true,
+                        )
+                        RotateButton(useBottomRowStyle = true)
+                    }
                 }
-                PlayerButton(onClick = onPlayInBackgroundClick) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_headset),
-                        contentDescription = null,
-                    )
-                }
-                LoopButton(player = player)
-                ShuffleButton(player = player)
-                if (useCompactControls) {
-                    PlaybackSpeedButton(
-                        player = player,
-                        onClick = onPlaybackSpeedClick,
-                        useBottomRowStyle = true,
-                    )
-                    RotateButton(useBottomRowStyle = true)
+            }
+            if (centerContent == null) {
+                icons(Modifier.fillMaxWidth())
+            } else {
+                // Equal weights keep the content centred; the icons scroll within their own half.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val halfRow = Modifier.weight(weight = 1f)
+                    if (iconsAtStart) icons(halfRow) else Spacer(halfRow)
+                    centerContent()
+                    if (iconsAtStart) Spacer(halfRow) else icons(halfRow)
                 }
             }
         }

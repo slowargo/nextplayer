@@ -105,6 +105,13 @@ private fun PlayerPreferencesScreenContent(
                     onClick = { onAction(PlayerPreferencesUiEvent.ToggleUseMaterialYouControls) },
                     isFirstItem = true,
                 )
+                PreferenceSwitch(
+                    title = stringResource(id = R.string.bottom_playback_buttons),
+                    description = stringResource(id = R.string.bottom_playback_buttons_description),
+                    icon = NextIcons.SmartButton,
+                    isChecked = state.preferences.bottomPlaybackButtons,
+                    onClick = { onAction(PlayerPreferencesUiEvent.ToggleBottomPlaybackButtons) },
+                )
                 PreferenceSlider(
                     title = stringResource(R.string.controller_timeout),
                     description = if (state.preferences.controllerAutoHideTimeout == 0) {

@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.feature.player.ui.controls
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -10,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -21,7 +23,9 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -175,6 +179,63 @@ class ControlsBottomViewTest {
         )
     }
 
+    @Test
+    @Config(qualifiers = "w900dp-h408dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun playbackButtonsStayCentredBesideLeftIcons() {
+        assertPlaybackButtonsCentred(alignment = Alignment.Start)
+    }
+
+    @Test
+    @Config(qualifiers = "w900dp-h408dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun playbackButtonsStayCentredBesideRightIcons() {
+        assertPlaybackButtonsCentred(alignment = Alignment.End)
+    }
+
+    @Test
+    @Config(qualifiers = "w640dp-h360dp-land")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun iconsScrollInsteadOfCoveringPlaybackButtonsOnASmallScreen() {
+        assertPlaybackButtonsCentred(alignment = Alignment.Start)
+    }
+
+    private fun assertPlaybackButtonsCentred(alignment: Alignment.Horizontal) {
+        val player = composeRule.runOnIdle { TestPlayer() }
+        try {
+            showControls(
+                player = player,
+                alignment = alignment,
+                centerContent = {
+                    ControlsMiddleView(
+                        modifier = Modifier.testTag("playback buttons"),
+                        player = player,
+                        spacing = 20.dp,
+                    )
+                },
+            )
+            val screen = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+            val buttons = composeRule.onNodeWithTag("playback buttons").assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot
+            // Shuffle is the last icon, so it is the closest one when the icons are on the left.
+            val shuffle = composeRule.onNodeWithContentDescription(
+                composeRule.activity.getString(R.string.shuffle_off),
+            ).fetchSemanticsNode().boundsInRoot
+            assertEquals(
+                screen.center.x,
+                buttons.center.x,
+                1f,
+            )
+            if (alignment == Alignment.Start) {
+                assertTrue(shuffle.right <= buttons.left)
+            } else {
+                assertTrue(shuffle.left >= buttons.right)
+            }
+        } finally {
+            composeRule.runOnIdle { player.release() }
+        }
+    }
+
     private fun assertControlRows(compact: Boolean, modifier: Modifier = Modifier) {
         val longTitle = "[SponsorBlock]: Cinematic - Rooftop cigars and a very long chapter title"
         val player = composeRule.runOnIdle {
@@ -239,7 +300,12 @@ class ControlsBottomViewTest {
         }
     }
 
-    private fun showControls(player: Player, modifier: Modifier = Modifier) {
+    private fun showControls(
+        player: Player,
+        modifier: Modifier = Modifier,
+        alignment: Alignment.Horizontal = Alignment.Start,
+        centerContent: (@Composable () -> Unit)? = null,
+    ) {
         composeRule.setContent {
             NextPlayerTheme {
                 val progress = rememberProgressStateWithTickInterval(player = player)
@@ -252,7 +318,7 @@ class ControlsBottomViewTest {
                         player = player,
                         progressState = progress,
                     ),
-                    controlsAlignment = Alignment.Start,
+                    controlsAlignment = alignment,
                     videoContentScale = VideoContentScale.BEST_FIT,
                     isPipSupported = true,
                     showRemainingTime = showRemainingTime,
@@ -266,6 +332,7 @@ class ControlsBottomViewTest {
                     onPlayInBackgroundClick = {},
                     onSeek = player::seekTo,
                     onSeekEnd = {},
+                    centerContent = centerContent,
                 )
             }
         }

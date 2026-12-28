@@ -192,6 +192,8 @@ internal fun MediaPlayerControls(
                 },
         ) {
             val inlineActionCount = inlineTopActionCount(maxWidth)
+            val playbackButtonsAtBottom = playerPreferences.bottomPlaybackButtons &&
+                maxWidth > maxHeight && !isTv
             if (mediaPresentationState.showBufferingIndicator) {
                 CircularProgressIndicator(
                     Modifier
@@ -233,6 +235,7 @@ internal fun MediaPlayerControls(
                     onPlayInBackgroundClick = { onAction(PlayerAction.PlayInBackground) },
                     onToggleTimeDisplay = { onAction(PlayerAction.ToggleTimeDisplay) },
                     onPictureInPictureClick = onPictureInPictureClick,
+                    playbackButtonsAtBottom = playbackButtonsAtBottom,
                     onPlayNextFolder = { onAction(PlayerAction.PlayNextFolder) }
                         .takeIf {
                             playerPreferences.playNextFolder && metadataState.isFromSmbFolder

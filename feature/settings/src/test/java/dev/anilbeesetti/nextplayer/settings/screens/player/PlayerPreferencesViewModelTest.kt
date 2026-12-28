@@ -116,4 +116,21 @@ class PlayerPreferencesViewModelTest {
             repository.playerPreferences.value,
         )
     }
+
+    @Test
+    fun toggleBottomPlaybackButtonsUpdatesOnlyThatPreference() = runTest(context = dispatcher) {
+        val original = repository.playerPreferences.value
+        val viewModel = PlayerPreferencesViewModel(
+            preferencesRepository = repository,
+            PlayerPreferencesViewModel.Output(navigateUp = {}),
+        )
+
+        viewModel.onAction(action = PlayerPreferencesUiEvent.ToggleBottomPlaybackButtons)
+        advanceUntilIdle()
+
+        assertEquals(
+            original.copy(bottomPlaybackButtons = true),
+            repository.playerPreferences.value,
+        )
+    }
 }

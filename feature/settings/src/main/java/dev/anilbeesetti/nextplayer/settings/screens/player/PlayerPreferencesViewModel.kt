@@ -48,6 +48,9 @@ class PlayerPreferencesViewModel(
 
             is PlayerPreferencesUiEvent.UpdatePlaybackResume -> updatePlaybackResume(action.resume)
 
+            is PlayerPreferencesUiEvent.ToggleBottomPlaybackButtons ->
+                toggleBottomPlaybackButtons()
+
             is PlayerPreferencesUiEvent.ToggleAutoplay -> toggleAutoplay()
 
             is PlayerPreferencesUiEvent.TogglePlayNextFolder -> togglePlayNextFolder()
@@ -106,6 +109,14 @@ class PlayerPreferencesViewModel(
     private fun toggleAutoplay() {
         viewModelScope.launch {
             preferencesRepository.updatePlayerPreferences { it.copy(autoplay = !it.autoplay) }
+        }
+    }
+
+    private fun toggleBottomPlaybackButtons() {
+        viewModelScope.launch {
+            preferencesRepository.updatePlayerPreferences {
+                it.copy(bottomPlaybackButtons = !it.bottomPlaybackButtons)
+            }
         }
     }
 
@@ -221,6 +232,7 @@ sealed interface PlayerPreferencesUiEvent {
 
     data class ShowDialog(val value: PlayerPreferenceDialog?) : PlayerPreferencesUiEvent
     data class UpdatePlaybackResume(val resume: Resume) : PlayerPreferencesUiEvent
+    data object ToggleBottomPlaybackButtons : PlayerPreferencesUiEvent
     data object ToggleAutoplay : PlayerPreferencesUiEvent
     data object TogglePlayNextFolder : PlayerPreferencesUiEvent
     data object ToggleTunneledPlayback : PlayerPreferencesUiEvent

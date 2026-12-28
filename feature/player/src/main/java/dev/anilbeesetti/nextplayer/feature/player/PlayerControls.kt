@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.state.ProgressStateWithTickInterval
@@ -50,6 +52,7 @@ fun PlayerControls(
     onPlayInBackgroundClick: () -> Unit,
     onToggleTimeDisplay: () -> Unit,
     onPictureInPictureClick: () -> Unit,
+    playbackButtonsAtBottom: Boolean,
     onPlayNextFolder: (() -> Unit)?,
     modifier: Modifier = Modifier,
     middleControlsModifier: Modifier = Modifier,
@@ -115,6 +118,17 @@ fun PlayerControls(
                         onShowOverlay(OverlayView.VIDEO_CONTENT_SCALE)
                     },
                     onPictureInPictureClick = onPictureInPictureClick,
+                    centerContent = if (playbackButtonsAtBottom) {
+                        {
+                            ControlsMiddleView(
+                                player = player,
+                                onPlayNextFolder = onPlayNextFolder,
+                                spacing = 20.dp,
+                            )
+                        }
+                    } else {
+                        null
+                    },
                 )
             }
         }
@@ -133,11 +147,12 @@ fun PlayerControls(
                 info = stringResource(videoZoomAndContentScaleState.videoContentScale.nameRes()),
             )
 
-            controlsVisibilityState.controlsVisible -> ControlsMiddleView(
-                player = player,
-                onPlayNextFolder = onPlayNextFolder,
-                modifier = middleControlsModifier,
-            )
+            controlsVisibilityState.controlsVisible && !playbackButtonsAtBottom ->
+                ControlsMiddleView(
+                    player = player,
+                    onPlayNextFolder = onPlayNextFolder,
+                    modifier = middleControlsModifier.fillMaxWidth(),
+                )
         }
     }
 }

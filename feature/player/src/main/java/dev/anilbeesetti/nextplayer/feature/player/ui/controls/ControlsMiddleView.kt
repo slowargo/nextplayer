@@ -4,7 +4,6 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -14,6 +13,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -29,15 +29,15 @@ fun ControlsMiddleView(
     modifier: Modifier = Modifier,
     player: Player?,
     onPlayNextFolder: (() -> Unit)? = null,
+    spacing: Dp = 40.dp,
 ) {
     val playPauseFocusRequester = remember { FocusRequester() }
     Row(
         modifier = modifier
-            .fillMaxWidth()
             .focusProperties { onEnter = { playPauseFocusRequester.requestFocus() } }
             .focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(
-            40.dp,
+            spacing,
             alignment = Alignment.CenterHorizontally,
         ),
         verticalAlignment = Alignment.CenterVertically,

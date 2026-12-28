@@ -316,6 +316,8 @@
     <string name="reset_brightness_gesture_sensitivity">重設亮度手勢靈敏度</string>
     <string name="material_you_controls">Material You 控制</string>
     <string name="material_you_controls_description">使用 Material You 樣式控制</string>
+    <string name="bottom_playback_buttons">播放按鈕放在底部</string>
+    <string name="bottom_playback_buttons_description">橫向時，上一個、播放、下一個顯示在最下面一排，不擋畫面中央</string>
     <string name="folder_duration">資料夾總長度</string>
     <string name="hide">隱藏</string>
     <string name="unhide">取消隱藏</string>
