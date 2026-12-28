@@ -38,5 +38,6 @@ fun EntryProviderScope<NavKey>.networkNavGraph(context: Context, backStack: NavB
                 path = path,
             )
         },
+        onSettingsClick = backStack::navigateToSettings,
     )
 }

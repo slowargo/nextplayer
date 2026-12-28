@@ -164,6 +164,7 @@ class KoinGraphTest {
                         navigateUp = {},
                         playVideos = { _, _ -> },
                         openFolder = { _, _ -> },
+                        openSettings = {},
                     ),
                 )
                 viewModel<PlaylistListViewModel>(

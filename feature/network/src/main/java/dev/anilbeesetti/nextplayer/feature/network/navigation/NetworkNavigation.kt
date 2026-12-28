@@ -104,6 +104,7 @@ fun EntryProviderScope<NavKey>.networkBrowseEntry(
     onNavigateUp: () -> Unit,
     onPlayVideos: (uris: List<Uri>, startUri: Uri) -> Unit,
     onNavigateToFolder: (connectionId: Long, path: String) -> Unit,
+    onSettingsClick: () -> Unit,
 ) {
     entry<NetworkBrowseRoute> { key ->
         LocalNetworkPermission {
@@ -111,6 +112,7 @@ fun EntryProviderScope<NavKey>.networkBrowseEntry(
                 navigateUp = onNavigateUp,
                 playVideos = onPlayVideos,
                 openFolder = onNavigateToFolder,
+                openSettings = onSettingsClick,
             )
             val viewModel = koinViewModel<NetworkBrowseViewModel>(
                 parameters = {

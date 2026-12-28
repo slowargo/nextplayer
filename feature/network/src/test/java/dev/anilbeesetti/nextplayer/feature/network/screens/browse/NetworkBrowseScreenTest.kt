@@ -225,6 +225,18 @@ class NetworkBrowseScreenTest {
     }
 
     @Test
+    fun `settings can be opened from a folder`() {
+        val actions = showScreen()
+
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+
+        assertEquals(
+            listOf(NetworkBrowseAction.OpenSettings),
+            actions,
+        )
+    }
+
+    @Test
     fun `empty folder keeps the empty state without section headings`() {
         showScreen(files = emptyList())
 

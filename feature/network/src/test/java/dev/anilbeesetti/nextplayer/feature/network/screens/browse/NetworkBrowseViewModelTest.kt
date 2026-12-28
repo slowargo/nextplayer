@@ -466,6 +466,7 @@ class NetworkBrowseViewModelTest {
                 navigateUp = {},
                 playVideos = onPlayVideos,
                 openFolder = { _, _ -> },
+                openSettings = {},
             ),
             repository = FakeRepository(
                 connection = conn,

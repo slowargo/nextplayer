@@ -134,6 +134,16 @@ internal fun NetworkBrowseScreenContent(
                             )
                         }
                     }
+
+                    FilledTonalIconButton(
+                        onClick = { onAction(NetworkBrowseAction.OpenSettings) },
+                        modifier = Modifier.tvFocusRing(),
+                    ) {
+                        Icon(
+                            NextIcons.Settings,
+                            contentDescription = stringResource(R.string.settings),
+                        )
+                    }
                 },
             )
         },

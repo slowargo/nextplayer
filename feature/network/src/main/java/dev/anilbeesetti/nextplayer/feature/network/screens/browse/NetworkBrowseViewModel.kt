@@ -68,6 +68,7 @@ class NetworkBrowseViewModel(
         val navigateUp: () -> Unit,
         val playVideos: (List<Uri>, Uri) -> Unit,
         val openFolder: (Long, String) -> Unit,
+        val openSettings: () -> Unit,
     )
 
     private val connectionId = input.connectionId
@@ -241,6 +242,8 @@ class NetworkBrowseViewModel(
                 action.file.path,
             )
 
+            is NetworkBrowseAction.OpenSettings -> output.openSettings()
+
             is NetworkBrowseAction.UpdateQuickSettings -> viewModelScope.launch {
                 preferencesRepository.updateApplicationPreferences {
                     it.copy(
@@ -297,6 +300,7 @@ class NetworkBrowseViewModel(
 sealed interface NetworkBrowseAction {
     data object NavigateUp : NetworkBrowseAction
     data class OpenFolder(val file: NetworkFile) : NetworkBrowseAction
+    data object OpenSettings : NetworkBrowseAction
 
     data class UpdateQuickSettings(val layoutMode: MediaLayoutMode, val sort: Sort) :
         NetworkBrowseAction
