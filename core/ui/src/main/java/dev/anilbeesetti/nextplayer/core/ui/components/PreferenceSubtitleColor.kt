@@ -26,12 +26,14 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.anilbeesetti.nextplayer.core.model.Font
@@ -43,7 +45,7 @@ import dev.anilbeesetti.nextplayer.core.ui.R
 @Composable
 fun PreferenceSubtitleColor(
     title: String,
-    description: String,
+    description: String?,
     icon: ImageVector,
     selected: SubtitleColor,
     onSelect: (SubtitleColor) -> Unit,
@@ -53,13 +55,14 @@ fun PreferenceSubtitleColor(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     NextSegmentedListItem(
         // The item takes the D-pad focus as a whole, like a slider.
         modifier = modifier.onPreviewKeyEvent { event ->
             if (!enabled || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             val step = when (event.key) {
-                Key.DirectionLeft -> -1
-                Key.DirectionRight -> 1
+                Key.DirectionLeft -> if (isRtl) 1 else -1
+                Key.DirectionRight -> if (isRtl) -1 else 1
                 else -> return@onPreviewKeyEvent false
             }
             SubtitleColor.entries.getOrNull(selected.ordinal + step)?.let(onSelect)
@@ -75,7 +78,7 @@ fun PreferenceSubtitleColor(
         },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = description)
+                description?.let { Text(text = it) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

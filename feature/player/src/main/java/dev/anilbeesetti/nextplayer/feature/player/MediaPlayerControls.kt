@@ -282,6 +282,7 @@ internal fun MediaPlayerControls(
                 // The system caption style brings its own color.
                 subtitleColor = state.playerPreferences.subtitleColor
                     .takeUnless { state.playerPreferences.useSystemCaptionStyle },
+                applyEmbeddedStyles = state.playerPreferences.applyEmbeddedStyles,
                 onSubtitleColorChanged = {
                     onAction(PlayerAction.UpdateSubtitleColor(color = it))
                 },

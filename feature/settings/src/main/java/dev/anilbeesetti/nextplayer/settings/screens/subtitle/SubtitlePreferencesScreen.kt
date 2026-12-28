@@ -180,7 +180,8 @@ private fun SubtitlePreferencesScreenContent(
                 )
                 PreferenceSubtitleColor(
                     title = stringResource(id = R.string.subtitle_color),
-                    description = stringResource(id = R.string.subtitle_color_desc),
+                    description = stringResource(id = R.string.subtitle_color_desc)
+                        .takeIf { state.preferences.applyEmbeddedStyles },
                     icon = NextIcons.Appearance,
                     enabled = state.preferences.useSystemCaptionStyle.not(),
                     selected = state.preferences.subtitleColor,

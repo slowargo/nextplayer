@@ -45,8 +45,6 @@ private val otherTags = mapOf(
 
 /** Name parts after the language that describe the kind of subtitle. */
 private val kindTags = setOf(
-    "forced",
-    "foreign",
     "default",
     "full",
     "sdh",

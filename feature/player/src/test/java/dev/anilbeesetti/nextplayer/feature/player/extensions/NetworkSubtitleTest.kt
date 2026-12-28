@@ -36,7 +36,7 @@ class NetworkSubtitleTest {
         )
         assertEquals(
             "en",
-            languageOf("movie.en.forced.srt"),
+            languageOf("movie.en.full.srt"),
         )
         assertEquals(
             "zh",

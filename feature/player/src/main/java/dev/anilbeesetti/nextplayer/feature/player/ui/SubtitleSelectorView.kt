@@ -60,6 +60,7 @@ fun BoxScope.SubtitleSelectorView(
     player: Player,
     onSelectSubtitleClick: () -> Unit,
     subtitleColor: SubtitleColor?,
+    applyEmbeddedStyles: Boolean,
     onSubtitleColorChanged: (SubtitleColor) -> Unit,
     onEvent: (SubtitleOptionsEvent) -> Unit = {},
     onDismiss: () -> Unit,
@@ -118,11 +119,13 @@ fun BoxScope.SubtitleSelectorView(
                 // The panel stays open so that the colors can be compared on the picture.
                 Spacer(modifier = Modifier.size(16.dp))
                 Text(text = stringResource(R.string.subtitle_color))
-                Text(
-                    text = stringResource(R.string.subtitle_color_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (applyEmbeddedStyles) {
+                    Text(
+                        text = stringResource(R.string.subtitle_color_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 SubtitleColorSelector(
                     selected = subtitleColor,
                     onSelect = onSubtitleColorChanged,
