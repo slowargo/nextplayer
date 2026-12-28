@@ -174,11 +174,7 @@ private fun SubtitleStyleOptions(
 ) {
     Text(text = stringResource(R.string.subtitle_color))
     if (playerPreferences.applyEmbeddedStyles) {
-        Text(
-            text = stringResource(R.string.subtitle_color_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        EmbeddedStyleHint(text = stringResource(R.string.subtitle_color_desc))
     }
     SubtitleColorSelector(
         selected = playerPreferences.subtitleColor,
@@ -189,6 +185,9 @@ private fun SubtitleStyleOptions(
         value = playerPreferences.subtitleTextSize,
         onValueChange = onTextSizeChanged,
     )
+    if (playerPreferences.applyEmbeddedStyles) {
+        EmbeddedStyleHint(text = stringResource(R.string.subtitle_text_size_desc))
+    }
     SwitchRow(
         text = stringResource(R.string.subtitle_text_bold),
         checked = playerPreferences.subtitleTextBold,
@@ -198,6 +197,15 @@ private fun SubtitleStyleOptions(
         text = stringResource(R.string.subtitle_background),
         checked = playerPreferences.subtitleBackground,
         onCheckedChange = onBackgroundChanged,
+    )
+}
+
+@Composable
+private fun EmbeddedStyleHint(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 

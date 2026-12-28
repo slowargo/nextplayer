@@ -99,7 +99,7 @@ internal fun MediaPlayerControls(
     }
 
     LaunchedEffect(isInPictureInPicture) {
-        if (isInPictureInPicture && overlayView == OverlayView.PLAYBACK_STATS) overlayView = null
+        if (isInPictureInPicture) overlayView = null
     }
 
     fun showOverlay(overlay: OverlayView) {

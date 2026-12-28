@@ -154,6 +154,7 @@
     <string name="subtitle_text_bold">Bold subtitle text</string>
     <string name="subtitle_text_bold_desc">Use bold text for subtitle</string>
     <string name="subtitle_text_size">Subtitle text size</string>
+    <string name="subtitle_text_size_desc">Sizes set in the subtitle file take priority</string>
     <string name="reset_subtitle_position">Reset subtitle position</string>
     <string name="reset_subtitle_position_desc">Drag subtitles up or down while playing to move them</string>
     <string name="subtitle_desc">Subtitle appearance, playback options</string>

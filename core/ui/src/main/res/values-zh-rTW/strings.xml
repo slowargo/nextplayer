@@ -12,6 +12,7 @@
     <string name="about_description">版本、支援、銘謝</string>
     <string name="player_screen_orientation">播放器畫面方向</string>
     <string name="subtitle_text_size">字幕文字大小</string>
+    <string name="subtitle_text_size_desc">字幕檔案自帶字型大小時，以檔案為準</string>
     <string name="player_controls_play_pause">播放器 播放 暫停</string>
     <string name="title">標題</string>
     <string name="double_tap">雙輕觸手勢</string>
