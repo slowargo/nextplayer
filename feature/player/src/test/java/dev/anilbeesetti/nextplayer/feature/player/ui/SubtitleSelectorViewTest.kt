@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -65,6 +67,18 @@ class SubtitleSelectorViewTest {
     }
 
     @Test
+    fun movedSubtitlesCanBeResetFromThePanel() {
+        preferences = PlayerPreferences(
+            useSystemCaptionStyle = true,
+            subtitleOffsetY = -0.3f,
+        )
+        showPanel()
+
+        composeRule.onNodeWithText(string(R.string.reset_subtitle_position))
+            .performScrollTo().assertIsEnabled().performClick().assertIsNotEnabled()
+    }
+
+    @Test
     fun styleOptionsAreHiddenWithTheSystemCaptionStyle() {
         preferences = PlayerPreferences(useSystemCaptionStyle = true)
         showPanel()
@@ -96,6 +110,9 @@ class SubtitleSelectorViewTest {
                         },
                         onSubtitleBackgroundChanged = {
                             preferences = preferences.copy(subtitleBackground = it)
+                        },
+                        onResetSubtitlePosition = {
+                            preferences = preferences.copy(subtitleOffsetY = 0f)
                         },
                         onDismiss = {},
                     )

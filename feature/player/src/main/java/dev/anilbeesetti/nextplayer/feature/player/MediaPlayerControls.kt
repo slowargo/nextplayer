@@ -292,6 +292,9 @@ internal fun MediaPlayerControls(
                 onSubtitleBackgroundChanged = {
                     onAction(PlayerAction.UpdateSubtitleBackground(show = it))
                 },
+                onResetSubtitlePosition = {
+                    onAction(PlayerAction.UpdateSubtitleOffset(y = 0f))
+                },
                 onSubtitleOptionEvent = {
                     onAction(PlayerAction.OnSubtitleOptionEvent(event = it))
                 },

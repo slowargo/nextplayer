@@ -78,6 +78,7 @@ fun BoxScope.SubtitleSelectorView(
     onSubtitleTextSizeChanged: (Int) -> Unit,
     onSubtitleTextBoldChanged: (Boolean) -> Unit,
     onSubtitleBackgroundChanged: (Boolean) -> Unit,
+    onResetSubtitlePosition: () -> Unit,
     onEvent: (SubtitleOptionsEvent) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
@@ -143,6 +144,12 @@ fun BoxScope.SubtitleSelectorView(
                     onBackgroundChanged = onSubtitleBackgroundChanged,
                 )
             }
+            Spacer(modifier = Modifier.size(16.dp))
+            FilledTonalButton(
+                modifier = Modifier.fillMaxWidth(),
+                enabled = playerPreferences.subtitleOffsetY != 0f,
+                onClick = onResetSubtitlePosition,
+            ) { Text(text = stringResource(R.string.reset_subtitle_position)) }
             Spacer(modifier = Modifier.size(16.dp))
             DelayInput(
                 value = subtitleOptionsState.delayMilliseconds,

@@ -40,6 +40,7 @@ internal fun BoxScope.OverlayShowView(
     onSubtitleTextSizeChanged: (Int) -> Unit,
     onSubtitleTextBoldChanged: (Boolean) -> Unit,
     onSubtitleBackgroundChanged: (Boolean) -> Unit,
+    onResetSubtitlePosition: () -> Unit,
     onSubtitleOptionEvent: (SubtitleOptionsEvent) -> Unit,
     onVideoContentScaleChanged: (VideoContentScale) -> Unit,
     hdrEnabled: Boolean = false,
@@ -82,6 +83,7 @@ internal fun BoxScope.OverlayShowView(
         onSubtitleTextSizeChanged = onSubtitleTextSizeChanged,
         onSubtitleTextBoldChanged = onSubtitleTextBoldChanged,
         onSubtitleBackgroundChanged = onSubtitleBackgroundChanged,
+        onResetSubtitlePosition = onResetSubtitlePosition,
         onEvent = onSubtitleOptionEvent,
         onDismiss = onDismiss,
     )
