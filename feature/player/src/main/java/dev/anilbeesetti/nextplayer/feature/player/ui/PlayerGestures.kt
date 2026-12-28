@@ -142,6 +142,7 @@ fun PlayerGestures(
 
                     detectPlaybackSpeedGesture(
                         canStart = tapGestureState::canStartLongPress,
+                        canUnlock = { tapGestureState.speedLock != null },
                         shouldStartAt = {
                             !isOnSubtitle(it) && gestureInsets.isPlayerGestureStart(
                                 it,
@@ -162,8 +163,8 @@ fun PlayerGestures(
                                 )
                             }
                         },
-                        onLockArmedChange = { armed ->
-                            tapGestureState.handleSpeedLockArmedChange(armed)
+                        onReleaseActionChange = { action ->
+                            tapGestureState.handleReleaseActionChange(action)
                             hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                         },
                         onEnd = { released ->

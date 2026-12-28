@@ -30,6 +30,7 @@
     <string name="play_pause">播放/暫停</string>
     <string name="long_press_gesture">長按手勢</string>
     <string name="swipe_to_adjust_playback_speed">左右滑動調速，上滑鎖定</string>
+    <string name="swipe_to_adjust_or_unlock_playback_speed">左右滑動調速，下滑解鎖</string>
     <string name="player_controls_exit">向上巡覽</string>
     <string name="shortest">最短</string>
     <string name="portrait">直向</string>

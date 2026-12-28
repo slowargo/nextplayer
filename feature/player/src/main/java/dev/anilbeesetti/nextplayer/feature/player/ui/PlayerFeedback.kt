@@ -1,5 +1,6 @@
 package dev.anilbeesetti.nextplayer.feature.player.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -39,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +51,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -68,6 +71,7 @@ import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.feature.player.extensions.formatted
+import dev.anilbeesetti.nextplayer.feature.player.state.SpeedReleaseAction
 import dev.anilbeesetti.nextplayer.feature.player.state.TapGestureState
 import dev.anilbeesetti.nextplayer.feature.player.state.VerticalGesture
 import kotlin.math.abs
@@ -159,7 +163,9 @@ internal fun BoxScope.PlayerGestureIndicators(
     DoubleTapIndicator(tapGestureState = tapGestureState)
 
     val isAdjusting = tapGestureState.isLongPressGestureInAction
-    val isLocked = tapGestureState.speedLock != null && !isAdjusting
+    val releaseAction = tapGestureState.releaseAction
+    val speedLock = tapGestureState.speedLock
+    val isLocked = speedLock != null && !isAdjusting
     // Once locked, the label stays on the picture, so it moves out of the way unless the controls
     // are shown. The insets keep it clear of a camera hole in portrait.
     val isResting = isLocked && titleBarHeight == null
@@ -167,9 +173,20 @@ internal fun BoxScope.PlayerGestureIndicators(
     PlaybackSpeedGestureIndicator(
         modifier = Modifier.align(Alignment.TopCenter),
         visible = (isAdjusting || isLocked) && !isInPictureInPicture,
-        speed = tapGestureState.activeLongPressSpeed,
-        hasSwiped = tapGestureState.hasSwipedDuringLongPress || tapGestureState.isSpeedLockArmed,
-        isLocked = isLocked || tapGestureState.isSpeedLockArmed,
+        speed = speedLock?.originalSpeed.takeIf { releaseAction == SpeedReleaseAction.UNLOCK }
+            ?: tapGestureState.activeLongPressSpeed,
+        hasSwiped = tapGestureState.hasSwipedDuringLongPress ||
+            releaseAction != SpeedReleaseAction.RESTORE,
+        icon = when {
+            releaseAction == SpeedReleaseAction.UNLOCK -> NextIcons.LockOpen
+            releaseAction == SpeedReleaseAction.LOCK || isLocked -> NextIcons.Lock
+            else -> NextIcons.FastForward
+        },
+        hint = if (speedLock != null) {
+            coreUiR.string.swipe_to_adjust_or_unlock_playback_speed
+        } else {
+            coreUiR.string.swipe_to_adjust_playback_speed
+        },
         isAdjusting = isAdjusting,
         isFaded = isResting,
         topPadding = if (isResting) {
@@ -188,7 +205,12 @@ internal fun BoxScope.PlayerGestureIndicators(
 private val SpeedLabelTopPadding = 24.dp
 
 /** Everything about the label that must not change any more while it fades out. */
-private data class SpeedLabelLook(val isLocked: Boolean, val isFaded: Boolean, val topPadding: Dp)
+private data class SpeedLabelLook(
+    val speed: Float,
+    val icon: ImageVector,
+    val isFaded: Boolean,
+    val topPadding: Dp,
+)
 
 @Composable
 internal fun PlaybackSpeedGestureIndicator(
@@ -196,13 +218,17 @@ internal fun PlaybackSpeedGestureIndicator(
     speed: Float,
     hasSwiped: Boolean,
     modifier: Modifier = Modifier,
-    isLocked: Boolean = false,
+    icon: ImageVector = NextIcons.FastForward,
+    @StringRes hint: Int = coreUiR.string.swipe_to_adjust_playback_speed,
     isAdjusting: Boolean = visible,
     isFaded: Boolean = false,
     topPadding: Dp = SpeedLabelTopPadding,
     onUnlock: (() -> Unit)? = null,
 ) {
     var hintWithinTimeout by remember { mutableStateOf(false) }
+    // Letting go may lock or unlock the speed, which must not change the hint as it fades out.
+    var shownHint by remember { mutableIntStateOf(hint) }
+    if (isAdjusting) shownHint = hint
     LaunchedEffect(isAdjusting) {
         if (isAdjusting) {
             hintWithinTimeout = true
@@ -216,7 +242,8 @@ internal fun PlaybackSpeedGestureIndicator(
     var look by remember {
         mutableStateOf(
             SpeedLabelLook(
-                isLocked,
+                speed,
+                icon,
                 isFaded,
                 topPadding,
             ),
@@ -224,7 +251,8 @@ internal fun PlaybackSpeedGestureIndicator(
     }
     if (visible) {
         look = SpeedLabelLook(
-            isLocked,
+            speed,
+            icon,
             isFaded,
             topPadding,
         )
@@ -298,7 +326,7 @@ internal fun PlaybackSpeedGestureIndicator(
                     } else {
                         coreUiR.string.fast_playback_speed
                     },
-                    speed,
+                    look.speed,
                 )
                 Row(
                     modifier = Modifier.clearAndSetSemantics { contentDescription = speedLabel },
@@ -306,13 +334,12 @@ internal fun PlaybackSpeedGestureIndicator(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     RollingPlaybackSpeed(
-                        speed = speed,
+                        speed = look.speed,
                         shadowColor = shadowColor,
                     )
-                    val icon = if (look.isLocked) NextIcons.Lock else NextIcons.FastForward
                     Box {
                         Icon(
-                            imageVector = icon,
+                            imageVector = look.icon,
                             contentDescription = null,
                             modifier = Modifier
                                 .offset(
@@ -323,7 +350,7 @@ internal fun PlaybackSpeedGestureIndicator(
                             tint = shadowColor,
                         )
                         Icon(
-                            imageVector = icon,
+                            imageVector = look.icon,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -335,7 +362,7 @@ internal fun PlaybackSpeedGestureIndicator(
                     exit = fadeOut() + shrinkOut(shrinkTowards = Alignment.TopCenter),
                 ) {
                     Text(
-                        text = stringResource(coreUiR.string.swipe_to_adjust_playback_speed),
+                        text = stringResource(shownHint),
                         modifier = Modifier.padding(top = 2.dp),
                         style = MaterialTheme.typography.labelSmall,
                     )

@@ -99,7 +99,7 @@ class TapGestureState(
         private set
     var hasSwipedDuringLongPress by mutableStateOf(false)
         private set
-    var isSpeedLockArmed by mutableStateOf(false)
+    var releaseAction by mutableStateOf(SpeedReleaseAction.RESTORE)
         private set
     var speedLock: SpeedLock? by speedLockState
         private set
@@ -175,7 +175,7 @@ class TapGestureState(
         previousPlaybackSpeed = player.playbackParameters.speed
         activeLongPressSpeed = longPressSpeed
         hasSwipedDuringLongPress = false
-        isSpeedLockArmed = false
+        releaseAction = SpeedReleaseAction.RESTORE
         isLongPressGestureInAction = true
         player.setPlaybackSpeed(longPressSpeed)
     }
@@ -203,16 +203,30 @@ class TapGestureState(
         return true
     }
 
-    fun handleSpeedLockArmedChange(armed: Boolean) {
-        if (isLongPressGestureInAction) isSpeedLockArmed = armed
+    fun handleReleaseActionChange(action: SpeedReleaseAction) {
+        if (isLongPressGestureInAction) releaseAction = action
     }
 
-    /** Keeps the current speed if the lock is armed, otherwise returns to the previous one. */
     fun handleOnLongPressRelease() {
-        if (!isLongPressGestureInAction || !isSpeedLockArmed) return cancelLongPress()
+        if (!isLongPressGestureInAction) return
 
+        when (releaseAction) {
+            SpeedReleaseAction.RESTORE -> cancelLongPress()
+
+            SpeedReleaseAction.LOCK -> lockSpeed()
+
+            SpeedReleaseAction.UNLOCK -> {
+                // Return straight to the original speed, without passing through the locked one.
+                speedLock?.let { previousPlaybackSpeed = it.originalSpeed }
+                speedLock = null
+                cancelLongPress()
+            }
+        }
+    }
+
+    private fun lockSpeed() {
         isLongPressGestureInAction = false
-        isSpeedLockArmed = false
+        releaseAction = SpeedReleaseAction.RESTORE
         val originalSpeed = speedLock?.originalSpeed ?: previousPlaybackSpeed
         speedLock = SpeedLock(
             speed = activeLongPressSpeed,
@@ -224,7 +238,7 @@ class TapGestureState(
         if (!isLongPressGestureInAction) return
 
         isLongPressGestureInAction = false
-        isSpeedLockArmed = false
+        releaseAction = SpeedReleaseAction.RESTORE
         speedLock?.let { activeLongPressSpeed = it.speed }
         player.setPlaybackSpeed(previousPlaybackSpeed)
     }
@@ -258,6 +272,14 @@ class TapGestureState(
 
 /** A speed kept after a long press, and the one to return to. */
 data class SpeedLock(val speed: Float, val originalSpeed: Float)
+
+/** What lifting the finger does to the speed at the end of a long press. */
+enum class SpeedReleaseAction {
+    /** Returns to the speed before the long press, which may be a locked one. */
+    RESTORE,
+    LOCK,
+    UNLOCK,
+}
 
 enum class DoubleTapAction {
     SEEK_BACKWARD,

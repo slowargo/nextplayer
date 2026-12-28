@@ -17,6 +17,7 @@ import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.positionChanged
+import dev.anilbeesetti.nextplayer.feature.player.state.SpeedReleaseAction
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 
@@ -225,16 +226,18 @@ internal suspend fun PointerInputScope.detectImmediateTap(
 /**
  * Reserves movement and release for a single-finger hold once the long-press timeout passes.
  *
- * Moving sideways adjusts the speed. Moving up arms the lock, and moving back down disarms it; the
- * speed stays put meanwhile. [onEnd] receives true only when the finger was lifted normally.
+ * Moving sideways adjusts the speed. Moving up selects locking it, and moving down unlocking it if
+ * [canUnlock]; moving back deselects either. The speed stays put meanwhile. [onEnd] receives true
+ * only when the finger was lifted normally.
  */
 internal suspend fun PointerInputScope.detectPlaybackSpeedGesture(
     canStart: () -> Boolean,
+    canUnlock: () -> Boolean,
     shouldStartAt: (Offset) -> Boolean,
     onStart: () -> Unit,
     onSwipe: () -> Unit,
     onHorizontalMove: (Float) -> Unit,
-    onLockArmedChange: (Boolean) -> Unit,
+    onReleaseActionChange: (SpeedReleaseAction) -> Unit,
     onEnd: (released: Boolean) -> Unit,
 ) {
     awaitEachGesture {
@@ -264,15 +267,16 @@ internal suspend fun PointerInputScope.detectPlaybackSpeedGesture(
         try {
             onStart()
             val touchSlop = viewConfiguration.touchSlop
-            val lockDistance = minOf(
+            val actionDistance = minOf(
                 size.width,
                 size.height,
             ) / 6f
             var hasSwiped = false
             var isMovingSideways = false
-            var isLockArmed = false
+            var releaseAction = SpeedReleaseAction.RESTORE
             var directionStart = holdPosition
-            var upwardStart = holdPosition
+            var verticalStart = holdPosition
+            var speedStartX = holdPosition.x
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -289,20 +293,35 @@ internal suspend fun PointerInputScope.detectPlaybackSpeedGesture(
                     isMovingSideways = abs(moved.x) > abs(moved.y)
                     directionStart = change.position
                 }
-                if (isMovingSideways && !isLockArmed) {
+                if (isMovingSideways && releaseAction == SpeedReleaseAction.RESTORE) {
                     if (!hasSwiped) {
                         hasSwiped = true
                         onSwipe()
                     }
-                    onHorizontalMove((change.position.x - holdPosition.x) / size.width)
-                    upwardStart = change.position
+                    onHorizontalMove((change.position.x - speedStartX) / size.width)
+                    verticalStart = change.position
                 } else {
-                    // Disarm later than arming, so a finger resting at the limit does not flicker.
-                    val limit = if (isLockArmed) lockDistance / 2 else lockDistance
-                    val shouldArm = upwardStart.y - change.position.y > limit
-                    if (shouldArm != isLockArmed) {
-                        isLockArmed = shouldArm
-                        onLockArmedChange(shouldArm)
+                    // Deselect later than selecting, so a finger resting at the limit does not flicker.
+                    fun limitFor(action: SpeedReleaseAction) =
+                        if (releaseAction == action) actionDistance / 2 else actionDistance
+                    val upwardDistance = verticalStart.y - change.position.y
+                    val newAction = when {
+                        upwardDistance > limitFor(SpeedReleaseAction.LOCK) ->
+                            SpeedReleaseAction.LOCK
+
+                        -upwardDistance > limitFor(SpeedReleaseAction.UNLOCK) && canUnlock() ->
+                            SpeedReleaseAction.UNLOCK
+
+                        else -> SpeedReleaseAction.RESTORE
+                    }
+                    if (newAction != releaseAction) {
+                        releaseAction = newAction
+                        onReleaseActionChange(newAction)
+                        if (newAction == SpeedReleaseAction.RESTORE) {
+                            // Adjusting continues from here, without the drift in the meantime.
+                            speedStartX += change.position.x - verticalStart.x
+                            verticalStart = verticalStart.copy(x = change.position.x)
+                        }
                     }
                 }
             }

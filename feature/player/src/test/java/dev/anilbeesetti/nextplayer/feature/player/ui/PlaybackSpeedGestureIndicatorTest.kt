@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.anilbeesetti.nextplayer.core.ui.R
+import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -99,7 +100,7 @@ class PlaybackSpeedGestureIndicatorTest {
                     visible = true,
                     speed = 2.5f,
                     hasSwiped = false,
-                    isLocked = true,
+                    icon = NextIcons.Lock,
                     isAdjusting = false,
                     onUnlock = { unlocks++ },
                 )

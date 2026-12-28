@@ -14,6 +14,7 @@ import androidx.compose.ui.input.pointer.positionChangedIgnoreConsumed
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
@@ -26,6 +27,7 @@ import dev.anilbeesetti.nextplayer.feature.player.extensions.detectCustomHorizon
 import dev.anilbeesetti.nextplayer.feature.player.extensions.detectCustomVerticalDragGestures
 import dev.anilbeesetti.nextplayer.feature.player.extensions.detectPlaybackSpeedGesture
 import dev.anilbeesetti.nextplayer.feature.player.extensions.detectSubtitleDragGestures
+import dev.anilbeesetti.nextplayer.feature.player.state.SpeedReleaseAction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,7 +57,8 @@ class PlayerDragGesturesTest {
     private var speedSwipes = 0
     private var speedEnds = 0
     private var speedReleases = 0
-    private val lockChanges = mutableListOf<Boolean>()
+    private val releaseActions = mutableListOf<SpeedReleaseAction>()
+    private var isSpeedLocked = false
     private var speedDisplacement = 0f
 
     @Test
@@ -526,8 +529,8 @@ class PlayerDragGesturesTest {
         }
         composeRule.runOnIdle {
             assertEquals(
-                listOf(true),
-                lockChanges,
+                listOf(SpeedReleaseAction.LOCK),
+                releaseActions,
             )
             assertEquals(
                 0f,
@@ -549,14 +552,88 @@ class PlayerDragGesturesTest {
         composeRule.runOnIdle {
             assertEquals(
                 listOf(
-                    true,
-                    false,
+                    SpeedReleaseAction.LOCK,
+                    SpeedReleaseAction.RESTORE,
                 ),
-                lockChanges,
+                releaseActions,
             )
             assertEquals(
                 1,
                 speedReleases,
+            )
+        }
+    }
+
+    @Test
+    fun movingDownWhileHoldingUnlocksOnlyALockedSpeed() {
+        setGestureContent(playbackSpeed = true)
+        val player = composeRule.onNodeWithTag("gestures")
+        player.performTouchInput { down(center) }
+        composeRule.mainClock.advanceTimeBy(700)
+        player.performTouchInput {
+            moveInSteps(y = height / 4f)
+            moveInSteps(x = 60f)
+            up()
+        }
+        composeRule.runOnIdle {
+            assertTrue(releaseActions.isEmpty())
+            assertEquals(
+                0.2f,
+                speedDisplacement,
+                0.01f,
+            )
+            isSpeedLocked = true
+        }
+
+        composeRule.mainClock.advanceTimeBy(1_000)
+        player.performTouchInput { down(center) }
+        composeRule.mainClock.advanceTimeBy(700)
+        player.performTouchInput {
+            moveInSteps(y = height / 4f)
+            up()
+        }
+        composeRule.runOnIdle {
+            assertEquals(
+                listOf(SpeedReleaseAction.UNLOCK),
+                releaseActions,
+            )
+        }
+    }
+
+    @Test
+    fun movingSidewaysBeforeCancellingALockOrUnlockDoesNotCount() {
+        isSpeedLocked = true
+        setGestureContent(playbackSpeed = true)
+        val player = composeRule.onNodeWithTag("gestures")
+        player.performTouchInput { down(center) }
+        composeRule.mainClock.advanceTimeBy(700)
+
+        player.performTouchInput {
+            listOf(
+                -height / 4f,
+                height / 4f,
+            ).forEach { distance ->
+                moveInSteps(y = distance)
+                moveInSteps(x = 60f)
+                moveInSteps(y = -distance)
+            }
+            moveInSteps(x = -60f)
+            up()
+        }
+        composeRule.runOnIdle {
+            assertEquals(
+                listOf(
+                    SpeedReleaseAction.LOCK,
+                    SpeedReleaseAction.RESTORE,
+                    SpeedReleaseAction.UNLOCK,
+                    SpeedReleaseAction.RESTORE,
+                ),
+                releaseActions,
+            )
+            assertEquals(
+                -0.2f,
+                speedDisplacement,
+                0.01f,
             )
         }
     }
@@ -620,6 +697,15 @@ class PlayerDragGesturesTest {
         }
     }
 
+    private fun TouchInjectionScope.moveInSteps(x: Float = 0f, y: Float = 0f) = repeat(8) {
+        moveBy(
+            Offset(
+                x / 8,
+                y / 8,
+            ),
+        )
+    }
+
     private fun setGestureContent(subtitles: Boolean = false, playbackSpeed: Boolean = false) {
         composeRule.setContent {
             val insets = remember {
@@ -655,11 +741,12 @@ class PlayerDragGesturesTest {
                         if (!playbackSpeed) return@pointerInput
                         detectPlaybackSpeedGesture(
                             canStart = { true },
+                            canUnlock = { isSpeedLocked },
                             shouldStartAt = { !subtitles },
                             onStart = { speedStarts++ },
                             onSwipe = { speedSwipes++ },
                             onHorizontalMove = { speedDisplacement = it },
-                            onLockArmedChange = { lockChanges += it },
+                            onReleaseActionChange = { releaseActions += it },
                             onEnd = { released ->
                                 speedEnds++
                                 if (released) speedReleases++

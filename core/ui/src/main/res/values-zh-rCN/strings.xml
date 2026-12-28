@@ -195,6 +195,7 @@
     <string name="long_press_gesture_desc">长按以 %.1f 倍速播放</string>
     <string name="long_press_gesture">长按手势</string>
     <string name="swipe_to_adjust_playback_speed">左右滑动调速，上划锁定</string>
+    <string name="swipe_to_adjust_or_unlock_playback_speed">左右滑动调速，下划解锁</string>
     <string name="require_audio_focus">获取音频焦点</string>
     <string name="unlock_playback_speed">已锁定 %.1f 倍速，点按恢复</string>
     <string name="fast_playback_speed">%.1f 倍速</string>

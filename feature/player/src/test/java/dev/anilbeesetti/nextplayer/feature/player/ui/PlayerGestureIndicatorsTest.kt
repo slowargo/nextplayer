@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
@@ -22,6 +23,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import dev.anilbeesetti.nextplayer.core.model.DoubleTapGesture
 import dev.anilbeesetti.nextplayer.core.ui.R
+import dev.anilbeesetti.nextplayer.feature.player.state.SpeedReleaseAction
 import dev.anilbeesetti.nextplayer.feature.player.state.TapGestureState
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -124,7 +126,7 @@ class PlayerGestureIndicatorsTest {
         change { gestures.handleLongPress() }
         composeRule.mainClock.advanceTimeBy(1_000)
         change {
-            gestures.handleSpeedLockArmedChange(armed = true)
+            gestures.handleReleaseActionChange(SpeedReleaseAction.LOCK)
             gestures.handleOnLongPressRelease()
         }
         composeRule.mainClock.advanceTimeBy(1_000)
@@ -136,6 +138,32 @@ class PlayerGestureIndicatorsTest {
         change { gestures.handleLongPress() }
         composeRule.mainClock.advanceTimeBy(100)
         speedLabel().assertTopPositionInRootIsEqualTo(32.dp)
+    }
+
+    @Test
+    fun labelKeepsShowingTheRestoredSpeedAsItFadesOut() {
+        showIndicators()
+        composeRule.runOnIdle { gestures.handleLongPress() }
+        lockSpeed()
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+
+        change { gestures.handleLongPress() }
+        composeRule.mainClock.advanceTimeBy(500)
+        val unlockHint = composeRule.activity.getString(
+            R.string.swipe_to_adjust_or_unlock_playback_speed,
+        )
+        composeRule.onNodeWithText(unlockHint).assertExists()
+        change { gestures.handleReleaseActionChange(SpeedReleaseAction.UNLOCK) }
+        composeRule.mainClock.advanceTimeBy(50)
+        speedLabel(speed = 1.7f).assertExists()
+
+        change { gestures.handleOnLongPressRelease() }
+        composeRule.mainClock.advanceTimeBy(100)
+        speedLabel(speed = 1.7f).assertTopPositionInRootIsEqualTo(32.dp)
+        composeRule.onNodeWithText(
+            composeRule.activity.getString(R.string.swipe_to_adjust_playback_speed),
+        ).assertDoesNotExist()
     }
 
     /** With a stopped clock, recomposition needs to be told about the change. */
@@ -156,15 +184,15 @@ class PlayerGestureIndicatorsTest {
     }
 
     private fun lockSpeed() = composeRule.runOnIdle {
-        gestures.handleSpeedLockArmedChange(armed = true)
+        gestures.handleReleaseActionChange(SpeedReleaseAction.LOCK)
         gestures.handleOnLongPressRelease()
     }
 
-    private fun speedLabel(isUnlockable: Boolean = false) =
+    private fun speedLabel(isUnlockable: Boolean = false, speed: Float = 2.5f) =
         composeRule.onNodeWithContentDescription(
             composeRule.activity.getString(
                 if (isUnlockable) R.string.unlock_playback_speed else R.string.fast_playback_speed,
-                2.5f,
+                speed,
             ),
             useUnmergedTree = true,
         )

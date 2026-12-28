@@ -255,7 +255,7 @@ class MediaControllerTest {
             composeRule.waitUntil { gestures != null }
             fun lockSpeed() = requireNotNull(gestures).run {
                 handleLongPress()
-                handleSpeedLockArmedChange(armed = true)
+                handleReleaseActionChange(SpeedReleaseAction.LOCK)
                 handleOnLongPressRelease()
             }
             composeRule.runOnIdle { lockSpeed() }

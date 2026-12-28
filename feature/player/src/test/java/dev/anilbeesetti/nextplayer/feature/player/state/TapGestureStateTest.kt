@@ -79,7 +79,7 @@ class TapGestureStateTest {
 
         gestures.handleLongPress()
         gestures.updateLongPressSpeed(-0.2f)
-        gestures.handleSpeedLockArmedChange(armed = true)
+        gestures.handleReleaseActionChange(SpeedReleaseAction.LOCK)
         gestures.handleOnLongPressRelease()
         assertEquals(
             2.4f,
@@ -98,7 +98,7 @@ class TapGestureStateTest {
             speed,
         )
         gestures.handleLongPress()
-        gestures.handleSpeedLockArmedChange(armed = true)
+        gestures.handleReleaseActionChange(SpeedReleaseAction.LOCK)
         gestures.cancelLongPress()
         assertEquals(
             2.4f,
@@ -110,7 +110,7 @@ class TapGestureStateTest {
         )
 
         gestures.handleLongPress()
-        gestures.handleSpeedLockArmedChange(armed = true)
+        gestures.handleReleaseActionChange(SpeedReleaseAction.LOCK)
         gestures.handleOnLongPressRelease()
         assertEquals(
             4f,
@@ -123,6 +123,54 @@ class TapGestureStateTest {
             speed,
         )
         assertNull(gestures.speedLock)
+    }
+
+    @Test
+    fun unlockingWithALongPressSkipsTheLockedSpeed() = runTest {
+        val player = mock(Player::class.java)
+        var speed = 1.7f
+        `when`(player.playbackParameters).thenAnswer { PlaybackParameters(speed) }
+        `when`(player.setPlaybackSpeed(anyFloat())).thenAnswer {
+            speed = it.getArgument(0)
+            null
+        }
+        val gestures = TapGestureState(
+            player = player,
+            seekIncrementMillis = 10_000L,
+            coroutineScope = this,
+            longPressSpeed = 4f,
+            doubleTapGesture = DoubleTapGesture.NONE,
+        )
+        gestures.handleLongPress()
+        gestures.updateLongPressSpeed(-0.2f)
+        gestures.handleReleaseActionChange(SpeedReleaseAction.LOCK)
+        gestures.handleOnLongPressRelease()
+
+        // An interrupted hold keeps the lock.
+        gestures.handleLongPress()
+        gestures.handleReleaseActionChange(SpeedReleaseAction.UNLOCK)
+        gestures.cancelLongPress()
+        assertEquals(
+            2.4f,
+            gestures.speedLock?.speed,
+        )
+
+        gestures.handleLongPress()
+        gestures.handleReleaseActionChange(SpeedReleaseAction.UNLOCK)
+        gestures.handleOnLongPressRelease()
+        assertNull(gestures.speedLock)
+
+        val calls = inOrder(player)
+        calls.verify(player).setPlaybackSpeed(4f)
+        calls.verify(player).setPlaybackSpeed(2.4f)
+        calls.verify(player).setPlaybackSpeed(4f)
+        calls.verify(player).setPlaybackSpeed(2.4f)
+        calls.verify(player).setPlaybackSpeed(4f)
+        calls.verify(player).setPlaybackSpeed(1.7f)
+        verify(
+            player,
+            times(6),
+        ).setPlaybackSpeed(anyFloat())
     }
 
     @Test
@@ -141,7 +189,7 @@ class TapGestureStateTest {
         val first = window()
         first.handleLongPress()
         first.updateLongPressSpeed(0.1f)
-        first.handleSpeedLockArmedChange(armed = true)
+        first.handleReleaseActionChange(SpeedReleaseAction.LOCK)
         first.handleOnLongPressRelease()
 
         val second = window()
