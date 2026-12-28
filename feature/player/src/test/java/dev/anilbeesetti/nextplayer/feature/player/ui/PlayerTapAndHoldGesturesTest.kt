@@ -102,7 +102,7 @@ class PlayerTapAndHoldGesturesTest {
     }
 
     @Test
-    fun movingUpWhileHoldingOnlyKeepsTheSpeed() {
+    fun movingUpWhileHoldingKeepsTheSpeedAfterRelease() {
         holdThenMoveBy(
             Offset(
                 0f,
@@ -120,10 +120,7 @@ class PlayerTapAndHoldGesturesTest {
         release()
         composeRule.runOnIdle {
             assertEquals(
-                listOf(
-                    3f,
-                    1f,
-                ),
+                listOf(3f),
                 speeds,
             )
         }

@@ -55,6 +55,7 @@ fun PlayerControls(
     playbackButtonsAtBottom: Boolean,
     onPlayNextFolder: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    topControlsModifier: Modifier = Modifier,
     middleControlsModifier: Modifier = Modifier,
     dynamicRangeLabelRes: Int? = null,
 ) {
@@ -69,6 +70,7 @@ fun PlayerControls(
                 exit = fadeOut(),
             ) {
                 ControlsTopView(
+                    modifier = topControlsModifier,
                     title = title,
                     dynamicRangeLabelRes = dynamicRangeLabelRes,
                     videoDecoderMode = videoDecoderMode,

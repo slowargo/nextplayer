@@ -54,6 +54,8 @@ class PlayerDragGesturesTest {
     private var speedStarts = 0
     private var speedSwipes = 0
     private var speedEnds = 0
+    private var speedReleases = 0
+    private val lockChanges = mutableListOf<Boolean>()
     private var speedDisplacement = 0f
 
     @Test
@@ -505,6 +507,61 @@ class PlayerDragGesturesTest {
     }
 
     @Test
+    fun movingUpWhileHoldingFreezesTheSpeedAndMovingBackDisarmsTheLock() {
+        setGestureContent(playbackSpeed = true)
+        val player = composeRule.onNodeWithTag("gestures")
+        player.performTouchInput { down(center) }
+        composeRule.mainClock.advanceTimeBy(700)
+
+        // Mostly upward: the sideways drift must not reach the speed.
+        player.performTouchInput {
+            repeat(8) {
+                moveBy(
+                    Offset(
+                        -4f,
+                        -height / 32f,
+                    ),
+                )
+            }
+        }
+        composeRule.runOnIdle {
+            assertEquals(
+                listOf(true),
+                lockChanges,
+            )
+            assertEquals(
+                0f,
+                speedDisplacement,
+            )
+        }
+
+        player.performTouchInput {
+            repeat(8) {
+                moveBy(
+                    Offset(
+                        0f,
+                        height / 32f,
+                    ),
+                )
+            }
+            up()
+        }
+        composeRule.runOnIdle {
+            assertEquals(
+                listOf(
+                    true,
+                    false,
+                ),
+                lockChanges,
+            )
+            assertEquals(
+                1,
+                speedReleases,
+            )
+        }
+    }
+
+    @Test
     fun cancellingAPlaybackSpeedHoldEndsIt() {
         setGestureContent(playbackSpeed = true)
         val player = composeRule.onNodeWithTag("gestures")
@@ -513,6 +570,10 @@ class PlayerDragGesturesTest {
         player.performTouchInput { cancel() }
 
         composeRule.runOnIdle {
+            assertEquals(
+                0,
+                speedReleases,
+            )
             assertEquals(
                 1,
                 speedStarts,
@@ -540,6 +601,10 @@ class PlayerDragGesturesTest {
             )
         }
         composeRule.runOnIdle {
+            assertEquals(
+                0,
+                speedReleases,
+            )
             assertEquals(
                 1,
                 speedStarts,
@@ -594,7 +659,11 @@ class PlayerDragGesturesTest {
                             onStart = { speedStarts++ },
                             onSwipe = { speedSwipes++ },
                             onHorizontalMove = { speedDisplacement = it },
-                            onEnd = { speedEnds++ },
+                            onLockArmedChange = { lockChanges += it },
+                            onEnd = { released ->
+                                speedEnds++
+                                if (released) speedReleases++
+                            },
                         )
                     }
                     .pointerInput(Unit) {

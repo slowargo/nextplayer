@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.feature.player.state
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -13,7 +14,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.Player
+import androidx.media3.common.listen
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
 import dev.anilbeesetti.nextplayer.core.model.DoubleTapGesture
@@ -50,9 +53,14 @@ fun rememberTapGestureState(
             coroutineScope = coroutineScope,
         )
     }
+    LaunchedEffect(state) { state.observe() }
     LifecycleResumeEffect(key1 = state) {
         // Restore speed before the activity stops and releases the media controller.
-        onPauseOrDispose { state.handleOnLongPressRelease() }
+        onPauseOrDispose { state.cancelLongPress() }
+    }
+    LifecycleStartEffect(key1 = state) {
+        // Picture-in-picture only pauses the activity, so a locked speed survives there.
+        onStopOrDispose { state.unlockSpeed() }
     }
     return state
 }
@@ -73,6 +81,10 @@ class TapGestureState(
     var hasSwipedDuringLongPress by mutableStateOf(false)
         private set
     var activeLongPressSpeed by mutableStateOf(longPressSpeed)
+        private set
+    var isSpeedLockArmed by mutableStateOf(false)
+        private set
+    var speedLock: SpeedLock? by mutableStateOf(null)
         private set
 
     private var resetJob: Job? = null
@@ -144,6 +156,7 @@ class TapGestureState(
         previousPlaybackSpeed = player.playbackParameters.speed
         activeLongPressSpeed = longPressSpeed
         hasSwipedDuringLongPress = false
+        isSpeedLockArmed = false
         isLongPressGestureInAction = true
         player.setPlaybackSpeed(longPressSpeed)
     }
@@ -171,11 +184,48 @@ class TapGestureState(
         return true
     }
 
+    fun handleSpeedLockArmedChange(armed: Boolean) {
+        if (isLongPressGestureInAction) isSpeedLockArmed = armed
+    }
+
+    /** Keeps the current speed if the lock is armed, otherwise returns to the previous one. */
     fun handleOnLongPressRelease() {
+        if (!isLongPressGestureInAction || !isSpeedLockArmed) return cancelLongPress()
+
+        isLongPressGestureInAction = false
+        isSpeedLockArmed = false
+        val originalSpeed = speedLock?.originalSpeed ?: previousPlaybackSpeed
+        speedLock = SpeedLock(
+            speed = activeLongPressSpeed,
+            originalSpeed = originalSpeed,
+        ).takeIf { it.speed != originalSpeed }
+    }
+
+    fun cancelLongPress() {
         if (!isLongPressGestureInAction) return
 
         isLongPressGestureInAction = false
+        isSpeedLockArmed = false
+        speedLock?.let { activeLongPressSpeed = it.speed }
         player.setPlaybackSpeed(previousPlaybackSpeed)
+    }
+
+    fun unlockSpeed() {
+        val lock = speedLock ?: return
+        speedLock = null
+        player.setPlaybackSpeed(lock.originalSpeed)
+    }
+
+    /** Drops the lock without touching the speed once the user picks another one elsewhere. */
+    suspend fun observe() {
+        player.listen { events ->
+            if (events.contains(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED) &&
+                !isLongPressGestureInAction &&
+                player.playbackParameters.speed != speedLock?.speed
+            ) {
+                speedLock = null
+            }
+        }
     }
 
     private fun resetDoubleTapSeekState() {
@@ -186,6 +236,9 @@ class TapGestureState(
         }
     }
 }
+
+/** A speed kept after a long press, and the one to return to. */
+data class SpeedLock(val speed: Float, val originalSpeed: Float)
 
 enum class DoubleTapAction {
     SEEK_BACKWARD,

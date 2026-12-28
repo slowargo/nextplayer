@@ -162,7 +162,17 @@ fun PlayerGestures(
                                 )
                             }
                         },
-                        onEnd = tapGestureState::handleOnLongPressRelease,
+                        onLockArmedChange = { armed ->
+                            tapGestureState.handleSpeedLockArmedChange(armed)
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                        },
+                        onEnd = { released ->
+                            if (released) {
+                                tapGestureState.handleOnLongPressRelease()
+                            } else {
+                                tapGestureState.cancelLongPress()
+                            }
+                        },
                     )
                 }
                 .pointerInput(

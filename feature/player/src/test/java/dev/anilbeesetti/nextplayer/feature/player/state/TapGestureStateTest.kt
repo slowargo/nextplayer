@@ -4,9 +4,12 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import dev.anilbeesetti.nextplayer.core.model.DoubleTapGesture
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.ArgumentMatchers.anyFloat
 import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
@@ -54,6 +57,71 @@ class TapGestureStateTest {
             player,
             times(2),
         ).setPlaybackSpeed(1.25f)
+    }
+
+    @Test
+    fun lockedSpeedAlwaysReturnsToTheSpeedBeforeTheFirstLock() = runTest {
+        val player = mock(Player::class.java)
+        var speed = 1.7f
+        `when`(player.playbackParameters).thenAnswer { PlaybackParameters(speed) }
+        `when`(player.setPlaybackSpeed(anyFloat())).thenAnswer {
+            speed = it.getArgument(0)
+            null
+        }
+        val gestures = TapGestureState(
+            player = player,
+            seekIncrementMillis = 10_000L,
+            coroutineScope = this,
+            longPressSpeed = 4f,
+            doubleTapGesture = DoubleTapGesture.NONE,
+        )
+
+        gestures.handleLongPress()
+        gestures.updateLongPressSpeed(-0.2f)
+        gestures.handleSpeedLockArmedChange(armed = true)
+        gestures.handleOnLongPressRelease()
+        assertEquals(
+            2.4f,
+            speed,
+        )
+
+        // A plain hold returns to the locked speed, and so does an interrupted one.
+        gestures.handleLongPress()
+        assertEquals(
+            4f,
+            speed,
+        )
+        gestures.handleOnLongPressRelease()
+        assertEquals(
+            2.4f,
+            speed,
+        )
+        gestures.handleLongPress()
+        gestures.handleSpeedLockArmedChange(armed = true)
+        gestures.cancelLongPress()
+        assertEquals(
+            2.4f,
+            speed,
+        )
+        assertEquals(
+            2.4f,
+            gestures.activeLongPressSpeed,
+        )
+
+        gestures.handleLongPress()
+        gestures.handleSpeedLockArmedChange(armed = true)
+        gestures.handleOnLongPressRelease()
+        assertEquals(
+            4f,
+            speed,
+        )
+
+        gestures.unlockSpeed()
+        assertEquals(
+            1.7f,
+            speed,
+        )
+        assertNull(gestures.speedLock)
     }
 
     @Test

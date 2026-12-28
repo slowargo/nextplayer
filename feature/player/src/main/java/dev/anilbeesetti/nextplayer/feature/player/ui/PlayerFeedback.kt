@@ -2,6 +2,7 @@ package dev.anilbeesetti.nextplayer.feature.player.ui
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -10,6 +11,7 @@ import androidx.compose.animation.shrinkOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -43,14 +45,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.anilbeesetti.nextplayer.core.ui.R as coreUiR
+import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import dev.anilbeesetti.nextplayer.core.ui.extensions.copy
 import dev.anilbeesetti.nextplayer.feature.player.extensions.formatted
@@ -135,17 +140,30 @@ internal fun BoxScope.DpadSeekIndicator(visible: Boolean, offsetMs: Long, positi
     }
 }
 
+internal val SpeedLabelTouchPadding = 8.dp
+
 @Composable
-internal fun BoxScope.PlayerGestureIndicators(tapGestureState: TapGestureState) {
+internal fun BoxScope.PlayerGestureIndicators(
+    tapGestureState: TapGestureState,
+    topPadding: Dp,
+    canUnlockSpeed: Boolean,
+    isInPictureInPicture: Boolean,
+) {
     DoubleTapIndicator(tapGestureState = tapGestureState)
 
+    val isAdjusting = tapGestureState.isLongPressGestureInAction
+    val isLocked = tapGestureState.speedLock != null && !isAdjusting
+    val animatedTopPadding by animateDpAsState(targetValue = topPadding)
     PlaybackSpeedGestureIndicator(
         modifier = Modifier
-            .padding(top = 24.dp)
+            .padding(top = animatedTopPadding)
             .align(Alignment.TopCenter),
-        visible = tapGestureState.isLongPressGestureInAction,
+        visible = (isAdjusting || isLocked) && !isInPictureInPicture,
         speed = tapGestureState.activeLongPressSpeed,
-        hasSwiped = tapGestureState.hasSwipedDuringLongPress,
+        hasSwiped = tapGestureState.hasSwipedDuringLongPress || tapGestureState.isSpeedLockArmed,
+        isLocked = isLocked || tapGestureState.isSpeedLockArmed,
+        isAdjusting = isAdjusting,
+        onUnlock = tapGestureState::unlockSpeed.takeIf { isLocked && canUnlockSpeed },
     )
 }
 
@@ -155,17 +173,20 @@ internal fun PlaybackSpeedGestureIndicator(
     speed: Float,
     hasSwiped: Boolean,
     modifier: Modifier = Modifier,
+    isLocked: Boolean = false,
+    isAdjusting: Boolean = visible,
+    onUnlock: (() -> Unit)? = null,
 ) {
     var hintWithinTimeout by remember { mutableStateOf(false) }
-    LaunchedEffect(visible) {
-        if (visible) {
+    LaunchedEffect(isAdjusting) {
+        if (isAdjusting) {
             hintWithinTimeout = true
             delay(3.seconds)
             hintWithinTimeout = false
         }
     }
 
-    val showHint = hintWithinTimeout && !hasSwiped
+    val showHint = hintWithinTimeout && isAdjusting && !hasSwiped
     val cornerPercent by animateIntAsState(targetValue = if (showHint) 30 else 50)
     AnimatedVisibility(
         modifier = modifier,
@@ -174,6 +195,17 @@ internal fun PlaybackSpeedGestureIndicator(
         exit = fadeOut(),
     ) {
         Surface(
+            // The padding belongs to the touch target, so the small label is easy to hit.
+            modifier = Modifier
+                .thenIf(condition = onUnlock != null) {
+                    clickable(
+                        interactionSource = null,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { onUnlock?.invoke() },
+                    )
+                }
+                .padding(SpeedLabelTouchPadding),
             shape = RoundedCornerShape(percent = cornerPercent),
             color = Color.Black.copy(alpha = 0.56f),
             contentColor = Color.White,
@@ -186,7 +218,11 @@ internal fun PlaybackSpeedGestureIndicator(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val speedLabel = stringResource(
-                    coreUiR.string.fast_playback_speed,
+                    if (onUnlock != null) {
+                        coreUiR.string.unlock_playback_speed
+                    } else {
+                        coreUiR.string.fast_playback_speed
+                    },
                     speed,
                 )
                 Row(
@@ -196,7 +232,7 @@ internal fun PlaybackSpeedGestureIndicator(
                 ) {
                     RollingPlaybackSpeed(speed = speed)
                     Icon(
-                        imageVector = NextIcons.FastForward,
+                        imageVector = if (isLocked) NextIcons.Lock else NextIcons.FastForward,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )

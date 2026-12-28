@@ -25,7 +25,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -47,6 +49,7 @@ import dev.anilbeesetti.nextplayer.feature.player.ui.DpadSeekIndicator
 import dev.anilbeesetti.nextplayer.feature.player.ui.OverlayShowView
 import dev.anilbeesetti.nextplayer.feature.player.ui.OverlayView
 import dev.anilbeesetti.nextplayer.feature.player.ui.PlayerGestureIndicators
+import dev.anilbeesetti.nextplayer.feature.player.ui.SpeedLabelTouchPadding
 import dev.anilbeesetti.nextplayer.feature.player.ui.controls.inlineTopActionCount
 import dev.anilbeesetti.nextplayer.feature.player.utils.createVideoShareIntent
 import dev.anilbeesetti.nextplayer.feature.player.utils.isMediaStoreVideo
@@ -201,7 +204,19 @@ internal fun MediaPlayerControls(
                         .size(72.dp),
                 )
             }
-            PlayerGestureIndicators(tapGestureState = tapGestureState)
+            val density = LocalDensity.current
+            var topControlsHeight by remember { mutableStateOf(value = 0.dp) }
+            val areControlsShown = controlsVisibilityState.controlsVisible &&
+                !controlsVisibilityState.controlsLocked
+            PlayerGestureIndicators(
+                tapGestureState = tapGestureState,
+                topPadding = maxOf(
+                    24.dp,
+                    if (areControlsShown) topControlsHeight else 0.dp,
+                ) - SpeedLabelTouchPadding,
+                canUnlockSpeed = !controlsVisibilityState.controlsLocked,
+                isInPictureInPicture = isInPictureInPicture,
+            )
             DpadSeekIndicator(
                 visible = keyInputState.isSeeking && keyInputState.seekOffsetMs != 0L,
                 offsetMs = keyInputState.seekOffsetMs,
@@ -240,6 +255,9 @@ internal fun MediaPlayerControls(
                         .takeIf {
                             playerPreferences.playNextFolder && metadataState.isFromSmbFolder
                         },
+                    topControlsModifier = Modifier.onSizeChanged {
+                        topControlsHeight = with(density) { it.height.toDp() }
+                    },
                     middleControlsModifier = Modifier.thenIf(condition = isTv) {
                         focusRequester(focusRequester = middleControlsFocusRequester)
                             .onFocusChanged { isMiddleControlsFocused = it.hasFocus }

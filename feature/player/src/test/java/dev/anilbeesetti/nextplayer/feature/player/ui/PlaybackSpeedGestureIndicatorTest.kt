@@ -9,7 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import dev.anilbeesetti.nextplayer.core.ui.R
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,5 +88,39 @@ class PlaybackSpeedGestureIndicatorTest {
                 2.5f,
             ),
         ).assertExists()
+    }
+
+    @Test
+    fun lockedSpeedCanBeUnlockedByTappingTheLabel() {
+        var unlocks = 0
+        composeRule.setContent {
+            Box(Modifier.fillMaxSize()) {
+                PlaybackSpeedGestureIndicator(
+                    visible = true,
+                    speed = 2.5f,
+                    hasSwiped = false,
+                    isLocked = true,
+                    isAdjusting = false,
+                    onUnlock = { unlocks++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(
+            composeRule.activity.getString(R.string.swipe_to_adjust_playback_speed),
+        ).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(
+            composeRule.activity.getString(
+                R.string.unlock_playback_speed,
+                2.5f,
+            ),
+        ).performClick()
+
+        composeRule.runOnIdle {
+            assertEquals(
+                1,
+                unlocks,
+            )
+        }
     }
 }

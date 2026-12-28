@@ -222,14 +222,20 @@ internal suspend fun PointerInputScope.detectImmediateTap(
     }
 }
 
-/** Reserves movement and release for a single-finger hold once the long-press timeout passes. */
+/**
+ * Reserves movement and release for a single-finger hold once the long-press timeout passes.
+ *
+ * Moving sideways adjusts the speed. Moving up arms the lock, and moving back down disarms it; the
+ * speed stays put meanwhile. [onEnd] receives true only when the finger was lifted normally.
+ */
 internal suspend fun PointerInputScope.detectPlaybackSpeedGesture(
     canStart: () -> Boolean,
     shouldStartAt: (Offset) -> Boolean,
     onStart: () -> Unit,
     onSwipe: () -> Unit,
     onHorizontalMove: (Float) -> Unit,
-    onEnd: () -> Unit,
+    onLockArmedChange: (Boolean) -> Unit,
+    onEnd: (released: Boolean) -> Unit,
 ) {
     awaitEachGesture {
         // Skip the tap detector's consumed down event when watching for competing gestures.
@@ -254,28 +260,54 @@ internal suspend fun PointerInputScope.detectPlaybackSpeedGesture(
         }
         if (interrupted == true || !canStart()) return@awaitEachGesture
 
+        var released = false
         try {
             onStart()
+            val touchSlop = viewConfiguration.touchSlop
+            val lockDistance = minOf(
+                size.width,
+                size.height,
+            ) / 6f
             var hasSwiped = false
+            var isMovingSideways = false
+            var isLockArmed = false
+            var directionStart = holdPosition
+            var upwardStart = holdPosition
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 if (change.isConsumed) break
                 change.consume()
-                if (!change.pressed || event.changes.count { it.pressed } > 1) break
+                if (!change.pressed) {
+                    released = true
+                    break
+                }
+                if (event.changes.count { it.pressed } > 1) break
 
-                val delta = change.position - change.previousPosition
-                if (abs(delta.x) > abs(delta.y)) {
-                    val displacement = change.position.x - holdPosition.x
-                    if (!hasSwiped && abs(displacement) > viewConfiguration.touchSlop) {
+                val moved = change.position - directionStart
+                if (moved.getDistance() > touchSlop) {
+                    isMovingSideways = abs(moved.x) > abs(moved.y)
+                    directionStart = change.position
+                }
+                if (isMovingSideways && !isLockArmed) {
+                    if (!hasSwiped) {
                         hasSwiped = true
                         onSwipe()
                     }
-                    onHorizontalMove(displacement / size.width)
+                    onHorizontalMove((change.position.x - holdPosition.x) / size.width)
+                    upwardStart = change.position
+                } else {
+                    // Disarm later than arming, so a finger resting at the limit does not flicker.
+                    val limit = if (isLockArmed) lockDistance / 2 else lockDistance
+                    val shouldArm = upwardStart.y - change.position.y > limit
+                    if (shouldArm != isLockArmed) {
+                        isLockArmed = shouldArm
+                        onLockArmedChange(shouldArm)
+                    }
                 }
             }
         } finally {
-            onEnd()
+            onEnd(released)
         }
     }
 }

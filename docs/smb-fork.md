@@ -105,6 +105,10 @@ SMB 等网络文件列表的右上角也加了设置入口。
 
 - `PlayerPreferences.kt`：长按手势默认开启，倍速由 2.0 改为 3.0。松手恢复原速是原有逻辑，没有改。
 - 长按加速时可以左右滑动调速（0.5–4.0，每档 0.1），松手回到原来的倍速。移植自上游 `e0caad308`，按住时不会误触快进、音量和亮度。
+- 长按时上划（约画面短边的六分之一）再松手，倍速就锁定，顶部一直显示带锁的标签；松手前划回来则取消。
+  - 点标签回到第一次锁定之前的倍速。锁定时再长按，不上划就回到锁定的倍速。
+  - 从倍速面板改倍速会解除锁定。切到下一个视频仍保持，画中画里也保持；熄屏、切到别的应用、转后台播放或退出则恢复原速。
+  - 状态在 `TapGestureState.speedLock`，手势在 `detectPlaybackSpeedGesture`，不改动默认倍速设置。
 - `app/build.gradle.kts`：`release-with-debug-signing` 的版本名加 `-smbN`，每次发布递增。
 - `app/src/release-with-debug-signing/`：应用名改为 “Next Player SMB”。
 - 包名是 `dev.anilbeesetti.nextplayer.release`，可与官方版共存。

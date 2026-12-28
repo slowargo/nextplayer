@@ -202,7 +202,7 @@ class MediaControllerTest {
     }
 
     @Test
-    fun stoppingDuringAHoldRestoresSpeedBeforeDisconnectingTheController() {
+    fun stoppingRestoresAHeldOrLockedSpeedBeforeDisconnectingTheController() {
         val player = composeRule.runOnIdle {
             ExoPlayer.Builder(composeRule.activity).build().apply { setPlaybackSpeed(1.25f) }
         }
@@ -243,6 +243,44 @@ class MediaControllerTest {
             composeRule.runOnIdle {
                 assertEquals(
                     1.25f,
+                    player.playbackParameters.speed,
+                )
+            }
+
+            composeRule.runOnIdle { gestures = null }
+            composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.STARTED }
+            composeRule.waitForIdle()
+            composeRule.waitUntil { gestures != null }
+            composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+            composeRule.waitUntil { gestures != null }
+            fun lockSpeed() = requireNotNull(gestures).run {
+                handleLongPress()
+                handleSpeedLockArmedChange(armed = true)
+                handleOnLongPressRelease()
+            }
+            composeRule.runOnIdle { lockSpeed() }
+            // Another speed chosen elsewhere ends the lock and stays.
+            composeRule.runOnIdle { player.setPlaybackSpeed(1.5f) }
+            composeRule.runOnIdle {
+                assertNull(requireNotNull(gestures).speedLock)
+                assertEquals(
+                    1.5f,
+                    player.playbackParameters.speed,
+                )
+                lockSpeed()
+            }
+            // Pausing keeps the lock, as in picture-in-picture; stopping ends it.
+            composeRule.runOnIdle { owner.registry.currentState = Lifecycle.State.STARTED }
+            composeRule.runOnIdle {
+                assertEquals(
+                    2f,
+                    player.playbackParameters.speed,
+                )
+                owner.registry.currentState = Lifecycle.State.CREATED
+            }
+            composeRule.runOnIdle {
+                assertEquals(
+                    1.5f,
                     player.playbackParameters.speed,
                 )
             }
